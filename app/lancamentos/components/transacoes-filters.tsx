@@ -10,7 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Search, Filter, Calendar, Building, Tag } from "lucide-react";
+import { Search, Filter, Calendar, Building, Tag, ArrowDownWideNarrow, ArrowUpNarrowWide } from "lucide-react";
 import { TipoTransacao, StatusTransacao, TipoDespesa, Conta, Categoria, ApiResponse } from "@/types";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/axios";
@@ -159,6 +159,21 @@ export function TransacoesFilters({ currentFilters }: { currentFilters: any }) {
           </div>
         )}
 
+        {/* Origem Filter (Manual vs Automático) */}
+        <Select
+          value={searchParams.get("origem") || "ALL"}
+          onValueChange={(val) => updateUrl("origem", val)}
+        >
+          <SelectTrigger className="w-[150px] bg-black/40 border-border/50 h-10">
+            <SelectValue placeholder="Origem" />
+          </SelectTrigger>
+          <SelectContent className="glass-panel border-border/40">
+            <SelectItem value="ALL">Manual + Auto</SelectItem>
+            <SelectItem value="MANUAL">Só Manuais</SelectItem>
+            <SelectItem value="AUTOMATICA">Só Automáticos</SelectItem>
+          </SelectContent>
+        </Select>
+
         {/* Status Filter */}
         <Select
           value={searchParams.get("status") || "ALL"}
@@ -215,6 +230,29 @@ export function TransacoesFilters({ currentFilters }: { currentFilters: any }) {
             </SelectContent>
           </Select>
         </div>
+
+        {/* Ordenação de Data (Mais recentes <-> Mais antigas) */}
+        <button
+          type="button"
+          onClick={() => {
+            const currentOrdem = searchParams.get("ordem") === "asc" ? "asc" : "desc";
+            updateUrl("ordem", currentOrdem === "desc" ? "asc" : "desc");
+          }}
+          className="inline-flex items-center gap-1.5 h-10 px-3 rounded-lg bg-black/40 border border-border/50 hover:border-white/30 text-xs font-semibold text-foreground transition-colors whitespace-nowrap"
+          title="Inverter ordem das datas"
+        >
+          {searchParams.get("ordem") === "asc" ? (
+            <>
+              <ArrowUpNarrowWide size={15} className="text-sky-400" />
+              Mais antigas
+            </>
+          ) : (
+            <>
+              <ArrowDownWideNarrow size={15} className="text-emerald-400" />
+              Mais recentes
+            </>
+          )}
+        </button>
       </div>
     </div>
   );
