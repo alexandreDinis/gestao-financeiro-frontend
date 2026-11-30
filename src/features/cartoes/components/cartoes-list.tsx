@@ -1,134 +1,281 @@
 "use client";
 
-import { useState } from "react";
-import { useCartoesQuery } from "../hooks/use-cartoes-query";
-import { CartaoFormDialog } from "./cartao-form-dialog";
-import { FaturasDialog } from "./faturas-dialog";
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  AlertTriangle,
+  ArrowUpRight,
+  Calendar,
+  CheckCircle2,
+  CreditCard,
+  Edit2,
+  Plus,
+  ShoppingBag,
+  Sparkles,
+  Trash2,
+} from "lucide-react";
+import {
+  CARTOES_QUERY_KEY,
+  FATURAS_QUERY_KEY,
+  useCartoesQuery,
+} from "../hooks/use-cartoes-query";
 import { useDeletarCartaoMutation } from "../hooks/use-cartoes-mutation";
+import { CartaoFormDialog } from "./cartao-form-dialog";
+import { FaturaXrayPanel } from "./fatura-xray-panel";
 import { CartaoCredito } from "../types";
-import { formatCurrency } from "@/lib/utils";
-import { PlusCircle, CreditCard, Calendar, Trash2, Eye, Edit2, AlertTriangle, CheckCircle2 } from "lucide-react";
+import { TransacaoFormDialog } from "@/app/lancamentos/components/transacao-form-dialog";
+import { usePrivacy } from "@/hooks/use-privacy";
 import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
-import { Badge } from "@/components/ui/badge";
+import { cn, formatCurrency as rawFormatCurrency } from "@/lib/utils";
 
-function CartaoCard({ cartao, onEdit }: { cartao: CartaoCredito, onEdit: (c: CartaoCredito) => void }) {
+function CartaoCard({
+  cartao,
+  isSelected,
+  onSelect,
+  onEdit,
+  formatMoney,
+}: {
+  cartao: CartaoCredito;
+  isSelected: boolean;
+  onSelect: () => void;
+  onEdit: (c: CartaoCredito) => void;
+  formatMoney: (v: number) => string;
+}) {
   const deletarMut = useDeletarCartaoMutation();
-  const [faturasOpen, setFaturasOpen] = useState(false);
 
-  const percentual = Math.min((cartao.utilizado / cartao.limiteTotal) * 100, 100);
-  
-  // Cores semânticas baseadas no risco (Nível Fintech)
-  const getProgressColor = (pct: number) => {
-    if (pct >= 80) return "bg-red-500";
-    if (pct >= 50) return "bg-yellow-500";
-    return "bg-emerald-500";
-  };
+  const percentual =
+    cartao.limiteTotal > 0
+      ? Math.min((cartao.utilizado / cartao.limiteTotal) * 100, 100)
+      : 0;
+
+  const progressColor =
+    percentual >= 80
+      ? "bg-red-500"
+      : percentual >= 50
+      ? "bg-amber-400"
+      : "bg-emerald-400";
 
   return (
-    <div className="glass-panel p-6 rounded-2xl border border-white/10 hover:border-white/20 transition-all duration-300 relative group shadow-lg">
-      <div className="flex justify-between items-start mb-6">
-        <div className="flex items-center gap-3">
-          <div className="p-2.5 rounded-lg bg-primary/10 border border-primary/20">
-            <CreditCard size={22} className="text-primary" />
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={onSelect}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onSelect();
+        }
+      }}
+      className={cn(
+        "rounded-2xl p-5 border transition-all duration-200 relative group cursor-pointer text-left",
+        "bg-gradient-to-br from-zinc-900/95 via-zinc-950/95 to-black",
+        isSelected
+          ? "border-white/55 shadow-[0_0_0_1px_rgba(255,255,255,0.22),0_16px_36px_rgba(0,0,0,0.6)]"
+          : "border-border/55 hover:border-white/25 hover:-translate-y-0.5"
+      )}
+    >
+      {/* Topo: Bandeira + Conta + Ações */}
+      <div className="flex items-start justify-between gap-2 mb-4">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2 flex-wrap">
+            <h3 className="text-base font-extrabold text-foreground tracking-tight truncate">
+              {cartao.bandeira}
+            </h3>
+            {isSelected && (
+              <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+                Selecionado
+              </span>
+            )}
           </div>
-          <div>
-            <h3 className="text-lg font-bold text-white tracking-tight">{cartao.bandeira}</h3>
-            <p className="text-[10px] text-muted-foreground uppercase tracking-widest mt-0.5">Conta: {cartao.contaNome}</p>
-          </div>
+          <p className="text-xs text-muted-foreground truncate mt-0.5">
+            {cartao.contaNome}
+          </p>
         </div>
-        
-        <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-          <Button variant="ghost" size="icon" onClick={() => onEdit(cartao)} className="h-8 w-8 text-muted-foreground hover:text-white hover:bg-white/10">
-            <Edit2 size={14} />
+
+        <div
+          className="flex items-center gap-1 shrink-0"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => onEdit(cartao)}
+            className="h-7 w-7 text-muted-foreground hover:text-foreground hover:bg-white/10"
+            title="Editar cartão"
+          >
+            <Edit2 className="h-3.5 w-3.5" />
           </Button>
-          <Button variant="ghost" size="icon" onClick={() => {
-              if(confirm("Deseja realmente excluir este cartão?")) deletarMut.mutate(cartao.id);
-          }} className="h-8 w-8 text-muted-foreground hover:text-destructive hover:bg-destructive/10">
-            <Trash2 size={14} />
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => {
+              if (confirm(`Deseja realmente excluir o cartão ${cartao.bandeira}?`)) {
+                deletarMut.mutate(cartao.id);
+              }
+            }}
+            className="h-7 w-7 text-muted-foreground hover:text-red-400 hover:bg-red-500/10"
+            title="Excluir cartão"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
           </Button>
         </div>
       </div>
 
-      <div className="space-y-4 mb-6">
-        <div>
-          <div className="flex justify-between items-end mb-2">
-            <div>
-               <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-tighter">Limite Disponível</p>
-               <p className="text-2xl font-black text-white">{formatCurrency(cartao.disponivel)}</p>
-            </div>
-            <div className="text-right">
-               <p className="text-[10px] text-muted-foreground">Total: {formatCurrency(cartao.limiteTotal)}</p>
-            </div>
+      {/* Limite Disponível + Barra */}
+      <div className="space-y-2.5">
+        <div className="flex items-end justify-between gap-2">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+              Limite Disponível
+            </p>
+            <p className="text-2xl font-black tabular-nums text-foreground mt-0.5">
+              {formatMoney(cartao.disponivel)}
+            </p>
           </div>
-          
-          <div className="relative pt-1">
-             <div className="flex mb-2 items-center justify-between">
-                <div>
-                  <span className={`text-[10px] font-semibold inline-block py-1 px-2 uppercase rounded-full ${percentual >= 80 ? 'text-red-400 bg-red-400/10' : 'text-primary bg-primary/10'}`}>
-                    {percentual.toFixed(1)}% utilizado
-                  </span>
-                </div>
-             </div>
-             <div className="overflow-hidden h-1.5 text-xs flex rounded-full bg-white/5">
-                <div 
-                  style={{ width: `${percentual}%` }} 
-                  className={`shadow-none flex flex-col text-center whitespace-nowrap text-white justify-center transition-all duration-500 ${getProgressColor(percentual)}`}
-                ></div>
-             </div>
+          <div className="text-right">
+            <span
+              className={cn(
+                "inline-block rounded-full border px-2 py-0.5 text-[10.5px] font-bold tabular-nums",
+                percentual >= 80
+                  ? "border-red-500/30 bg-red-500/10 text-red-400"
+                  : percentual >= 50
+                  ? "border-amber-500/30 bg-amber-500/10 text-amber-300"
+                  : "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+              )}
+            >
+              {percentual.toFixed(0)}% usado
+            </span>
+            <p className="text-[11px] text-muted-foreground mt-0.5 tabular-nums">
+              de {formatMoney(cartao.limiteTotal)}
+            </p>
           </div>
         </div>
 
+        <div className="h-1.5 w-full rounded-full bg-white/[0.08] overflow-hidden">
+          <div
+            className={cn("h-full rounded-full transition-all duration-500", progressColor)}
+            style={{ width: `${percentual}%` }}
+          />
+        </div>
+
         {percentual >= 80 && (
-          <div className="flex items-center gap-2 p-2 rounded-lg bg-red-500/10 border border-red-500/20 text-[10px] text-red-400">
-            <AlertTriangle size={14} />
-            <span>Alerta: Evite utilizar mais de 80% do seu limite total.</span>
+          <div className="flex items-center gap-1.5 rounded-lg border border-red-500/25 bg-red-500/10 px-2.5 py-1.5 text-[11px] font-medium text-red-300">
+            <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+            <span>Uso acima de 80% do limite total.</span>
           </div>
         )}
       </div>
 
-      <div className="grid grid-cols-2 gap-3 pt-4 border-t border-white/5 mb-6">
-        <div className="p-3 rounded-xl bg-white/5 border border-white/5">
-          <p className="text-[9px] text-muted-foreground uppercase font-medium mb-1 flex items-center gap-1">
-            <Calendar size={10} /> Fatura Atual
+      {/* Fatura Aberta vs Fechada */}
+      <div className="grid grid-cols-2 gap-2.5 mt-4 pt-3.5 border-t border-border/40">
+        <div className="rounded-xl border border-border/40 bg-white/[0.03] px-3 py-2">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
+            <Calendar className="h-3 w-3 text-blue-400" />
+            Fatura Aberta
           </p>
-          <p className="text-sm font-bold text-white">{formatCurrency(cartao.valorFaturaAberta)}</p>
+          <p className="text-sm font-extrabold tabular-nums text-blue-300 mt-0.5">
+            {formatMoney(cartao.valorFaturaAberta)}
+          </p>
         </div>
-        <div className="p-3 rounded-xl bg-white/5 border border-white/5">
-          <p className="text-[9px] text-muted-foreground uppercase font-medium mb-1 flex items-center gap-1">
-             {cartao.valorFaturasFechadas > 0 ? <AlertTriangle size={10} className="text-yellow-500" /> : <CheckCircle2 size={10} className="text-emerald-500" />} 
-             Fechadas
+        <div className="rounded-xl border border-border/40 bg-white/[0.03] px-3 py-2">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
+            {cartao.valorFaturasFechadas > 0 ? (
+              <AlertTriangle className="h-3 w-3 text-amber-400" />
+            ) : (
+              <CheckCircle2 className="h-3 w-3 text-emerald-400" />
+            )}
+            Fechada a Pagar
           </p>
-          <p className={`text-sm font-bold ${cartao.valorFaturasFechadas > 0 ? 'text-yellow-500' : 'text-white'}`}>
-            {formatCurrency(cartao.valorFaturasFechadas)}
+          <p
+            className={cn(
+              "text-sm font-extrabold tabular-nums mt-0.5",
+              cartao.valorFaturasFechadas > 0 ? "text-amber-300" : "text-emerald-400"
+            )}
+          >
+            {formatMoney(cartao.valorFaturasFechadas)}
           </p>
         </div>
       </div>
 
-      <div className="flex justify-between items-center mb-6 px-1">
-        <div className="space-y-1">
-           <Badge variant="outline" className="text-[9px] bg-emerald-500/5 text-emerald-400 border-emerald-500/20 py-0 px-2 h-5">
-              Melhor dia: {cartao.melhorDiaCompra}
-           </Badge>
-        </div>
-        <div className="text-right">
-           <p className="text-[10px] text-muted-foreground">Fecha em {cartao.diasParaFechar} {cartao.diasParaFechar === 1 ? 'dia' : 'dias'}</p>
-        </div>
+      {/* Ciclo de Fechamento + Melhor Dia */}
+      <div className="mt-3.5 flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+        <span>
+          Fecha dia <strong className="text-foreground">{cartao.diaFechamento}</strong> ·
+          Vence dia <strong className="text-foreground">{cartao.diaVencimento}</strong>
+        </span>
+        <span className="rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-300 whitespace-nowrap">
+          Melhor dia {cartao.melhorDiaCompra}
+        </span>
       </div>
-
-      <Button onClick={() => setFaturasOpen(true)} className="w-full bg-white/5 hover:bg-white/10 text-white border border-white/10 h-10 rounded-xl">
-        <Eye className="mr-2" size={16} /> Detalhes das Faturas
-      </Button>
-
-      <FaturasDialog open={faturasOpen} onOpenChange={setFaturasOpen} cartao={cartao} />
     </div>
   );
 }
 
 export function CartoesList() {
-  const { data: cartoes, isLoading } = useCartoesQuery();
+  const queryClient = useQueryClient();
+  const { privacyMode } = usePrivacy();
+  const { data: cartoes = [], isLoading } = useCartoesQuery();
+
+  const [selectedCardId, setSelectedCardId] = useState<number | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [cartaoEdit, setCartaoEdit] = useState<CartaoCredito | undefined>(undefined);
+  const [isNewPurchaseOpen, setIsNewPurchaseOpen] = useState(false);
+
+  const formatMoney = (value: number) =>
+    privacyMode ? "R$ •••••" : rawFormatCurrency(value);
+
+  // Seleciona automaticamente o primeiro cartão quando a lista carrega
+  useEffect(() => {
+    if (cartoes.length === 0) {
+      setSelectedCardId(null);
+      return;
+    }
+    if (!selectedCardId || !cartoes.some((c) => c.id === selectedCardId)) {
+      setSelectedCardId(cartoes[0].id);
+    }
+  }, [cartoes, selectedCardId]);
+
+  const selectedCard = useMemo(
+    () => cartoes.find((c) => c.id === selectedCardId) || cartoes[0],
+    [cartoes, selectedCardId]
+  );
+
+  // KPIs consolidados
+  const kpis = useMemo(() => {
+    const totalLimite = cartoes.reduce((acc, c) => acc + c.limiteTotal, 0);
+    const totalUtilizado = cartoes.reduce((acc, c) => acc + c.utilizado, 0);
+    const totalDisponivel = cartoes.reduce((acc, c) => acc + c.disponivel, 0);
+    const totalFaturasAbertas = cartoes.reduce((acc, c) => acc + c.valorFaturaAberta, 0);
+    const totalFaturasFechadas = cartoes.reduce(
+      (acc, c) => acc + c.valorFaturasFechadas,
+      0
+    );
+    const percentualGeral =
+      totalLimite > 0 ? Math.min(100, (totalUtilizado / totalLimite) * 100) : 0;
+
+    const minDiasParaFechar =
+      cartoes.length > 0 ? Math.min(...cartoes.map((c) => c.diasParaFechar)) : 0;
+
+    // Melhor cartão hoje: maior prazo até fechamento entre cartões com limite disponível > 0
+    const comLimite = cartoes.filter((c) => c.disponivel > 0);
+    const candidatos = comLimite.length > 0 ? comLimite : cartoes;
+    const melhorCartao =
+      candidatos.length > 0
+        ? [...candidatos].sort((a, b) => b.diasParaFechar - a.diasParaFechar)[0]
+        : null;
+
+    return {
+      totalLimite,
+      totalUtilizado,
+      totalDisponivel,
+      totalFaturasAbertas,
+      totalFaturasFechadas,
+      percentualGeral,
+      minDiasParaFechar,
+      melhorCartao,
+    };
+  }, [cartoes]);
 
   const handleOpenNew = () => {
     setCartaoEdit(undefined);
@@ -140,91 +287,244 @@ export function CartoesList() {
     setFormOpen(true);
   };
 
-  if (isLoading) return <div className="text-muted-foreground">Carregando cartões...</div>;
-
-  const totalLimite = cartoes?.reduce((acc, c) => acc + c.limiteTotal, 0) || 0;
-  const totalUtilizado = cartoes?.reduce((acc, c) => acc + c.utilizado, 0) || 0;
-  const totalDisponivel = cartoes?.reduce((acc, c) => acc + c.disponivel, 0) || 0;
-  
-  // Soma do que vai vencer no mês: Fatura Aberta (atual do mês) + Faturas Fechadas (já fechou mas não pagou)
-  const totalFaturasAbertas = cartoes?.reduce((acc, c) => acc + c.valorFaturaAberta, 0) || 0;
-  const totalFaturasFechadas = cartoes?.reduce((acc, c) => acc + c.valorFaturasFechadas, 0) || 0;
-  const totalVencerMes = totalFaturasAbertas + totalFaturasFechadas;
-  
-  const percentualGeral = totalLimite > 0 ? (totalUtilizado / totalLimite) * 100 : 0;
-
   return (
-    <div>
-      {cartoes && cartoes.length > 0 && (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
-          <div className="glass-panel p-5 rounded-2xl border border-white/10 relative overflow-hidden">
-            <div className="absolute top-0 right-0 w-16 h-16 bg-primary/10 rounded-full -translate-y-4 translate-x-4" />
-            <p className="text-[10px] text-muted-foreground uppercase tracking-widest font-bold mb-1">Limite Total (Todos Cartões)</p>
-            <p className="text-2xl font-black text-white">{formatCurrency(totalLimite)}</p>
-            <div className="mt-3 flex items-center justify-between text-[10px] text-muted-foreground">
-               <span>Utilizado: {formatCurrency(totalUtilizado)}</span>
-               <span>Disponível: {formatCurrency(totalDisponivel)}</span>
-            </div>
-            <div className="mt-1 h-1 w-full bg-white/5 rounded-full overflow-hidden">
-               <div className="h-full bg-primary transition-all duration-500" style={{ width: `${Math.min(percentualGeral, 100)}%` }} />
-            </div>
-          </div>
-
-          <div className="glass-panel p-5 rounded-2xl border border-red-500/20 relative overflow-hidden">
-            <div className="absolute top-0 right-0 w-16 h-16 bg-red-500/10 rounded-full -translate-y-4 translate-x-4" />
-            <p className="text-[10px] text-red-400 uppercase tracking-widest font-bold mb-1">
-              Total Faturas {new Date().toLocaleString('pt-BR', { month: 'long' })}
-            </p>
-            <p className="text-2xl font-black text-red-400">{formatCurrency(totalVencerMes)}</p>
-            <div className="mt-3 flex items-center justify-between text-[10px] text-muted-foreground">
-               <span>Faturas Abertas: {formatCurrency(totalFaturasAbertas)}</span>
-               <span>Faturas Fechadas: {formatCurrency(totalFaturasFechadas)}</span>
-            </div>
-          </div>
-          
-          <div className="glass-panel p-5 rounded-2xl border border-white/10 flex flex-col justify-center items-center">
-            <p className="text-sm text-muted-foreground mb-3">Adicionar um novo cartão</p>
-            <Button onClick={handleOpenNew} className="w-full">
-              <PlusCircle className="mr-2" size={18} /> Novo Cartão
-            </Button>
-          </div>
+    <div className="space-y-6 pb-8">
+      {/* Header Limpo + Ações Diretas */}
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground flex items-center gap-2.5">
+            <CreditCard className="h-7 w-7 text-foreground/85" />
+            Cartões de Crédito
+          </h1>
+          <p className="text-sm text-muted-foreground mt-1">
+            Limites, melhor dia de compra, faturas futuras e composição dos seus gastos.
+          </p>
         </div>
-      )}
 
-      {(!cartoes || cartoes.length > 0) && (
-        <div className="mb-6 flex justify-between items-center">
-          <h2 className="text-lg font-bold text-white">Meus Cartões</h2>
-          {cartoes && cartoes.length > 0 && (
-             <Button variant="outline" className="border-white/10 bg-white/5" onClick={handleOpenNew}>
-               <PlusCircle className="mr-2" size={16} /> Adicionar
-             </Button>
-          )}
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setIsNewPurchaseOpen(true)}
+            className="h-10 border-border/60 bg-black/40 text-xs font-semibold gap-1.5 px-3.5"
+          >
+            <ShoppingBag className="h-4 w-4" />
+            Lançar Compra
+          </Button>
+          <Button
+            size="sm"
+            onClick={handleOpenNew}
+            className="h-10 bg-primary text-primary-foreground hover:bg-primary/90 font-bold gap-1.5 px-3.5"
+          >
+            <Plus className="h-4 w-4" />
+            Novo Cartão
+          </Button>
         </div>
-      )}
+      </div>
 
-      {!cartoes || cartoes.length === 0 ? (
-        <div className="text-center p-12 glass-panel border border-border/40 rounded-xl">
-          <CreditCard className="mx-auto h-12 w-12 text-muted-foreground/50 mb-4" />
-          <h3 className="text-lg font-medium text-white mb-2">Nenhum cartão cadastrado</h3>
-          <p className="text-muted-foreground mb-4">Adicione seu primeiro cartão de crédito para gerenciar suas faturas.</p>
-          <Button onClick={handleOpenNew}>Adicionar Cartão</Button>
+      {isLoading ? (
+        <div className="glass-panel rounded-2xl border border-border/40 py-20 text-center text-sm text-muted-foreground">
+          Carregando cartões de crédito...
+        </div>
+      ) : cartoes.length === 0 ? (
+        <div className="glass-panel rounded-2xl border border-border/40 py-16 px-4 text-center">
+          <CreditCard className="mx-auto h-12 w-12 text-muted-foreground/40 mb-4" />
+          <h3 className="text-lg font-bold text-foreground mb-1">
+            Nenhum cartão cadastrado
+          </h3>
+          <p className="text-sm text-muted-foreground mb-5">
+            Adicione seu primeiro cartão de crédito para acompanhar limites e faturas.
+          </p>
+          <Button
+            onClick={handleOpenNew}
+            className="bg-primary text-primary-foreground hover:bg-primary/90 font-bold"
+          >
+            <Plus className="h-4 w-4 mr-1.5" />
+            Adicionar Cartão
+          </Button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {cartoes.map((cartao) => (
-            <CartaoCard key={cartao.id} cartao={cartao} onEdit={handleOpenEdit} />
-          ))}
-        </div>
+        <>
+          {/* Faixa de 4 KPIs Consolidados */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+            {/* KPI 1: Limite Global */}
+            <div className="glass-panel rounded-xl border border-border/50 p-4">
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                  Limite Global Livre
+                </span>
+                <span
+                  className={cn(
+                    "rounded-full border px-2 py-0.5 text-[10.5px] font-bold tabular-nums",
+                    kpis.percentualGeral >= 80
+                      ? "border-red-500/30 bg-red-500/10 text-red-400"
+                      : kpis.percentualGeral >= 50
+                      ? "border-amber-500/30 bg-amber-500/10 text-amber-300"
+                      : "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
+                  )}
+                >
+                  {kpis.percentualGeral.toFixed(0)}% usado
+                </span>
+              </div>
+              <p className="text-2xl font-extrabold tabular-nums text-foreground">
+                {formatMoney(kpis.totalDisponivel)}
+              </p>
+              <div className="h-1.5 w-full rounded-full bg-white/10 overflow-hidden mt-2.5">
+                <div
+                  className={cn(
+                    "h-full rounded-full transition-all duration-500",
+                    kpis.percentualGeral >= 80
+                      ? "bg-red-500"
+                      : kpis.percentualGeral >= 50
+                      ? "bg-amber-400"
+                      : "bg-emerald-400"
+                  )}
+                  style={{ width: `${kpis.percentualGeral}%` }}
+                />
+              </div>
+              <div className="flex items-center justify-between text-[11px] text-muted-foreground mt-1.5 tabular-nums">
+                <span>Usado: {formatMoney(kpis.totalUtilizado)}</span>
+                <span>Total: {formatMoney(kpis.totalLimite)}</span>
+              </div>
+            </div>
+
+            {/* KPI 2: Faturas Abertas */}
+            <div className="glass-panel rounded-xl border border-blue-500/20 p-4">
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                  Faturas Abertas
+                </span>
+                <span className="rounded-full border border-blue-500/25 bg-blue-500/10 px-2 py-0.5 text-[10.5px] font-bold text-blue-300">
+                  Ciclo atual
+                </span>
+              </div>
+              <p className="text-2xl font-extrabold tabular-nums text-blue-300">
+                {formatMoney(kpis.totalFaturasAbertas)}
+              </p>
+              <p className="text-[11px] text-muted-foreground mt-2 flex items-center justify-between">
+                <span>Acumulado no ciclo</span>
+                <span className="font-semibold text-foreground/80">
+                  Próx. fecha em {kpis.minDiasParaFechar}d
+                </span>
+              </p>
+            </div>
+
+            {/* KPI 3: Faturas Fechadas */}
+            <Link
+              href="/contas"
+              className="glass-panel rounded-xl border border-amber-500/20 p-4 transition-all hover:border-amber-500/45 block"
+            >
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                  Faturas Fechadas
+                </span>
+                <span
+                  className={cn(
+                    "rounded-full border px-2 py-0.5 text-[10.5px] font-bold",
+                    kpis.totalFaturasFechadas > 0
+                      ? "border-amber-500/30 bg-amber-500/10 text-amber-300"
+                      : "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
+                  )}
+                >
+                  {kpis.totalFaturasFechadas > 0 ? "A pagar" : "Em dia"}
+                </span>
+              </div>
+              <p
+                className={cn(
+                  "text-2xl font-extrabold tabular-nums",
+                  kpis.totalFaturasFechadas > 0 ? "text-amber-300" : "text-emerald-400"
+                )}
+              >
+                {formatMoney(kpis.totalFaturasFechadas)}
+              </p>
+              <p className="text-[11px] text-muted-foreground mt-2 flex items-center justify-between">
+                <span>Pendentes de pagamento</span>
+                <span className="inline-flex items-center gap-0.5 font-semibold text-foreground">
+                  Contas a Pagar
+                  <ArrowUpRight className="h-3.5 w-3.5" />
+                </span>
+              </p>
+            </Link>
+
+            {/* KPI 4: Melhor Cartão Hoje */}
+            <div className="glass-panel rounded-xl border border-emerald-500/25 p-4">
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
+                  <Sparkles className="h-3.5 w-3.5 text-emerald-400" />
+                  Melhor Cartão Hoje
+                </span>
+                <span className="rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 text-[10.5px] font-bold text-emerald-300">
+                  Mais prazo
+                </span>
+              </div>
+              <p className="text-lg font-extrabold text-emerald-300 truncate">
+                {kpis.melhorCartao ? kpis.melhorCartao.bandeira : "-"}
+              </p>
+              {kpis.melhorCartao && (
+                <p className="text-[11px] text-muted-foreground mt-2 flex items-center justify-between gap-2">
+                  <span className="truncate">
+                    {kpis.melhorCartao.contaNome} · Fecha em{" "}
+                    {kpis.melhorCartao.diasParaFechar}d
+                  </span>
+                  <strong className="text-foreground tabular-nums whitespace-nowrap">
+                    {formatMoney(kpis.melhorCartao.disponivel)}
+                  </strong>
+                </p>
+              )}
+            </div>
+          </div>
+
+          {/* Grid de Cartões Selecionáveis */}
+          <div>
+            <div className="flex items-center justify-between mb-3">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                Meus Cartões ({cartoes.length}) — clique para abrir o Raio-X abaixo
+              </h2>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {cartoes.map((cartao) => (
+                <CartaoCard
+                  key={cartao.id}
+                  cartao={cartao}
+                  isSelected={selectedCard?.id === cartao.id}
+                  onSelect={() => setSelectedCardId(cartao.id)}
+                  onEdit={handleOpenEdit}
+                  formatMoney={formatMoney}
+                />
+              ))}
+            </div>
+          </div>
+
+          {/* Raio-X Inline de Faturas do Cartão Selecionado */}
+          {selectedCard && <FaturaXrayPanel cartao={selectedCard} />}
+        </>
       )}
 
-      {/* Ao fechar o form, limpamos o estado de edição após fechar p/ evitar flicker. O React Hook form pegará o initialValues. */}
+      {/* Dialog de Novo / Editar Cartão */}
       {formOpen && (
-        <CartaoFormDialog 
-          open={formOpen} 
-          onOpenChange={(val) => { if(!val) setTimeout(() => setCartaoEdit(undefined), 300); setFormOpen(val); }} 
-          cartaoParaEditar={cartaoEdit} 
+        <CartaoFormDialog
+          open={formOpen}
+          onOpenChange={(val) => {
+            if (!val) setTimeout(() => setCartaoEdit(undefined), 300);
+            setFormOpen(val);
+          }}
+          cartaoParaEditar={cartaoEdit}
         />
       )}
+
+      {/* Dialog de Novo Lançamento / Compra no Cartão */}
+      <TransacaoFormDialog
+        open={isNewPurchaseOpen}
+        onOpenChange={(isOpen) => {
+          setIsNewPurchaseOpen(isOpen);
+          if (!isOpen) {
+            queryClient.invalidateQueries({ queryKey: [CARTOES_QUERY_KEY] });
+            queryClient.invalidateQueries({ queryKey: [FATURAS_QUERY_KEY] });
+          }
+        }}
+        defaultContaId={selectedCard?.contaId}
+      />
     </div>
   );
 }
