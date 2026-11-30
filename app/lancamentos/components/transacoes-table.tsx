@@ -1,10 +1,14 @@
 "use client";
 
 import { useTransacoes, usePagarTransacao, useCancelarTransacao, useDeleteTransacao, useTornarManualTransacao } from "@/hooks/use-transacoes";
-import { LancamentoResponse, StatusTransacao, TipoTransacao, OrigemLancamento } from "@/types";
+import { ApiResponse, Conta, LancamentoResponse, StatusTransacao, TipoTransacao, OrigemLancamento } from "@/types";
 import { statusColors, statusLabels, tipoTransacaoColors, tipoTransacaoLabels } from "@/lib/ui-mappers";
 import { canDelete, canEdit } from "@/lib/rbac";
 import { useAuth } from "@/hooks/use-auth";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "@/lib/axios";
+import { toast } from "sonner";
+import { useAtualizarConciliacaoMutation } from "./conciliacao-contas-bar";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 
@@ -25,8 +29,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Edit, MoreVertical, CheckCircle, XCircle, Trash2, ArrowLeftRight, Clock, Building, Hand, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react";
-import { useState } from "react";
+import { Edit, MoreVertical, CheckCircle, XCircle, Trash2, ArrowLeftRight, Clock, Building, Hand, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, MapPin } from "lucide-react";
+import { Fragment, useMemo, useState } from "react";
 import {
   Dialog,
   DialogContent,
@@ -41,9 +45,10 @@ interface TransacoesTableProps {
   onEdit?: (t: LancamentoResponse) => void;
   page: number;
   onPageChange: (page: number) => void;
+  onSelectConta?: (contaId?: number) => void;
 }
 
-export function TransacoesTable({ filters, onEdit, page, onPageChange }: TransacoesTableProps) {
+export function TransacoesTable({ filters, onEdit, page, onPageChange, onSelectConta }: TransacoesTableProps) {
   const { data, isLoading, isError } = useTransacoes(filters);
   const { user } = useAuth();
   
@@ -51,6 +56,39 @@ export function TransacoesTable({ filters, onEdit, page, onPageChange }: Transac
   const cancelarMutation = useCancelarTransacao();
   const deleteMutation = useDeleteTransacao();
   const tornarManualMutation = useTornarManualTransacao();
+  const conciliarMutation = useAtualizarConciliacaoMutation();
+
+  const { data: contas } = useQuery({
+    queryKey: ["contas", user?.tenantId],
+    queryFn: async () => {
+      const { data } = await api.get<ApiResponse<Conta[]>>("/contas");
+      return data.data;
+    },
+    enabled: !!user,
+  });
+
+  const { contasById, contasByName } = useMemo(() => {
+    const byId = new Map<number, Conta>();
+    const byName = new Map<string, Conta>();
+    (contas || []).forEach((c) => {
+      byId.set(c.id, c);
+      byName.set(c.nome.toLowerCase(), c);
+    });
+    return { contasById: byId, contasByName: byName };
+  }, [contas]);
+
+  const resolveConta = (t: LancamentoResponse): Conta | undefined => {
+    const rawContaId = (t as any).contaId;
+    if (rawContaId && contasById.has(Number(rawContaId))) {
+      return contasById.get(Number(rawContaId));
+    }
+    if (t.conta) {
+      return contasByName.get(t.conta.toLowerCase());
+    }
+    return undefined;
+  };
+
+  const selectedConta = filters?.contaId ? contasById.get(Number(filters.contaId)) : undefined;
 
   const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
 
@@ -59,6 +97,27 @@ export function TransacoesTable({ filters, onEdit, page, onPageChange }: Transac
 
   const formatCurrency = (value: number) => {
     return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(value);
+  };
+
+  const handlePararAqui = async (t: LancamentoResponse) => {
+    const contaObj = resolveConta(t);
+    if (!contaObj) {
+      toast.error("Este lançamento não possui conta vinculada.");
+      return;
+    }
+    const nota = `Último: ${t.descricao} (${formatCurrency(t.valor)})`;
+    try {
+      await conciliarMutation.mutateAsync({
+        contaId: contaObj.id,
+        dataUltimaConciliacao: t.dataReferencia,
+        notaUltimaConciliacao: nota,
+      });
+      const dataBr = t.dataReferencia.split("-").reverse().join("/");
+      toast.success(`Ponto salvo em ${contaObj.nome}: ${dataBr} (${t.descricao})`);
+      onSelectConta?.(contaObj.id);
+    } catch {
+      toast.error("Não foi possível salvar o ponto de conciliação.");
+    }
   };
 
   const handlePagar = (id: number) => pagarMutation.mutate(id);
@@ -94,19 +153,34 @@ export function TransacoesTable({ filters, onEdit, page, onPageChange }: Transac
   const isEmpty = transacoes.length === 0;
 
   // Row Renderer for the standard table
-  const DesktopRow = ({ t }: { t: LancamentoResponse }) => (
-    <TableRow key={`${t.origem}-${t.id}`} className={`border-border/20 transition-colors group hover:bg-white/5`}>
+  const DesktopRow = ({ t }: { t: LancamentoResponse }) => {
+    const contaTx = resolveConta(t);
+    const isAfterCheck = Boolean(
+      selectedConta?.dataUltimaConciliacao &&
+        t.dataReferencia > selectedConta.dataUltimaConciliacao
+    );
+    const isExactPin = Boolean(
+      contaTx?.dataUltimaConciliacao === t.dataReferencia &&
+        contaTx?.notaUltimaConciliacao?.includes(t.descricao)
+    );
+
+    return (
+    <TableRow key={`${t.origem}-${t.id}`} className={`border-border/20 transition-colors group hover:bg-white/5 ${isAfterCheck ? "bg-sky-500/[0.04]" : ""}`}>
       <TableCell className="text-muted-foreground whitespace-nowrap">
         {t.dataReferencia.split('-').reverse().join('/')}
       </TableCell>
-      <TableCell className="font-medium text-white max-w-[200px] truncate" title={t.descricao}>
+      <TableCell className="font-medium text-white max-w-[240px] truncate" title={t.descricao}>
         <div className="flex items-center gap-2">
           <span className="truncate">{t.descricao}</span>
-          {t.geradoAutomaticamente && (
-            <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-primary/20 text-primary border border-primary/30 flex items-center gap-1 shadow-[0_0_8px_rgba(var(--primary),0.2)]">
-              ⚙️ Automático
+          {t.geradoAutomaticamente ? (
+            <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-violet-500/20 text-violet-300 border border-violet-500/30 flex items-center gap-1 shrink-0">
+              ⚙️ Auto
             </span>
-          )}
+          ) : t.origem !== OrigemLancamento.PARCELA ? (
+            <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/25 shrink-0">
+              Manual
+            </span>
+          ) : null}
           {t.tipoDespesa === 'FIXA' && (
             <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-blue-500/20 text-blue-400 border border-blue-500/30">
               Fixa
@@ -151,7 +225,24 @@ export function TransacoesTable({ filters, onEdit, page, onPageChange }: Transac
         {t.tipo === TipoTransacao.DESPESA ? "-" : t.tipo === TipoTransacao.RECEITA ? "+" : ""}
         {formatCurrency(t.valor)}
       </TableCell>
-      <TableCell className="text-right">
+      <TableCell className="text-right whitespace-nowrap">
+        <div className="inline-flex items-center justify-end gap-1">
+          {contaTx && (
+            <button
+              type="button"
+              disabled={conciliarMutation.isPending}
+              onClick={() => handlePararAqui(t)}
+              title="Marcar que o extrato desta conta foi conferido até este lançamento"
+              className={`inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-1 rounded-md border transition-all ${
+                isExactPin
+                  ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/40 opacity-100"
+                  : "bg-white/[0.03] text-muted-foreground border-white/10 hover:bg-emerald-500/15 hover:text-emerald-300 hover:border-emerald-500/40 md:opacity-0 md:group-hover:opacity-100"
+              }`}
+            >
+              <MapPin size={11} />
+              {isExactPin ? "Parou aqui" : "Parar aqui"}
+            </button>
+          )}
         {/* Kebab Menu */}
         <DropdownMenu>
           <DropdownMenuTrigger
@@ -163,6 +254,11 @@ export function TransacoesTable({ filters, onEdit, page, onPageChange }: Transac
             }
           />
           <DropdownMenuContent align="end" className="glass-panel border-border/40 w-[160px]">
+            {contaTx && (
+              <DropdownMenuItem onClick={() => handlePararAqui(t)} className="text-emerald-300 cursor-pointer focus:bg-emerald-500/15">
+                <MapPin size={14} className="mr-2" /> Parar aqui
+              </DropdownMenuItem>
+            )}
             {canEdit(user) && t.status !== StatusTransacao.CANCELADO && (
               <DropdownMenuItem onClick={() => onEdit?.(t)} className="text-white cursor-pointer focus:bg-white/10">
                 <Edit size={14} className="mr-2" /> Editar
@@ -192,9 +288,11 @@ export function TransacoesTable({ filters, onEdit, page, onPageChange }: Transac
             )}
           </DropdownMenuContent>
         </DropdownMenu>
+        </div>
       </TableCell>
     </TableRow>
-  );
+    );
+  };
 
   // Card Renderer for Mobile
   const MobileCard = ({ t }: { t: LancamentoResponse }) => (
@@ -246,6 +344,11 @@ export function TransacoesTable({ filters, onEdit, page, onPageChange }: Transac
               }
             />
             <DropdownMenuContent align="end" className="glass-panel border-border/40">
+              {resolveConta(t) && (
+                <DropdownMenuItem onClick={() => handlePararAqui(t)} className="text-emerald-300 cursor-pointer">
+                  <MapPin size={14} className="mr-2" /> Parar aqui
+                </DropdownMenuItem>
+              )}
               {canEdit(user) && t.status !== StatusTransacao.CANCELADO && (
                 <DropdownMenuItem onClick={() => onEdit?.(t)} className="text-white cursor-pointer">
                   <Edit size={14} className="mr-2" /> Editar
@@ -312,7 +415,62 @@ export function TransacoesTable({ filters, onEdit, page, onPageChange }: Transac
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {transacoes.map((t) => <DesktopRow key={`${t.origem}-${t.id}`} t={t} />)}
+                  {(() => {
+                    const checkDate = selectedConta?.dataUltimaConciliacao;
+                    const isAsc = filters?.ordem === "asc";
+                    let dividerInserted = false;
+                    const rows = transacoes.map((t) => {
+                      const shouldInsertDivider =
+                        Boolean(checkDate) &&
+                        !dividerInserted &&
+                        (isAsc ? t.dataReferencia > checkDate! : t.dataReferencia <= checkDate!);
+                      if (shouldInsertDivider) dividerInserted = true;
+
+                      return (
+                        <Fragment key={`${t.origem}-${t.id}`}>
+                          {shouldInsertDivider && (
+                            <TableRow className="border-y border-dashed border-emerald-500/50 bg-emerald-500/10 hover:bg-emerald-500/10">
+                              <TableCell
+                                colSpan={7}
+                                className="py-2 text-xs font-bold text-emerald-300"
+                              >
+                                ✓ EXTRATO CONFERIDO ATÉ{" "}
+                                {checkDate!.split("-").reverse().join("/")}
+                                {selectedConta?.notaUltimaConciliacao
+                                  ? ` · ${selectedConta.notaUltimaConciliacao}`
+                                  : ""}{" "}
+                                {isAsc
+                                  ? "— Lançamentos acima já foram batidos"
+                                  : "— Lançamentos abaixo já foram batidos"}
+                              </TableCell>
+                            </TableRow>
+                          )}
+                          <DesktopRow t={t} />
+                        </Fragment>
+                      );
+                    });
+
+                    if (checkDate && !dividerInserted && transacoes.length > 0) {
+                      rows.push(
+                        <TableRow
+                          key="conciliacao-divider-end"
+                          className="border-y border-dashed border-emerald-500/50 bg-emerald-500/10 hover:bg-emerald-500/10"
+                        >
+                          <TableCell
+                            colSpan={7}
+                            className="py-2 text-xs font-bold text-emerald-300"
+                          >
+                            ✓ EXTRATO CONFERIDO ATÉ{" "}
+                            {checkDate.split("-").reverse().join("/")}
+                            {selectedConta?.notaUltimaConciliacao
+                              ? ` · ${selectedConta.notaUltimaConciliacao}`
+                              : ""}
+                          </TableCell>
+                        </TableRow>
+                      );
+                    }
+                    return rows;
+                  })()}
                 </TableBody>
               </Table>
             </div>

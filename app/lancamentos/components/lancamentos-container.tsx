@@ -1,6 +1,6 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState, useMemo, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Plus, ArrowLeftRight } from "lucide-react";
@@ -8,14 +8,27 @@ import { Plus, ArrowLeftRight } from "lucide-react";
 import { TransacoesFilters } from "./transacoes-filters";
 import { TransacoesTable } from "./transacoes-table";
 import { TransacaoFormDialog } from "./transacao-form-dialog";
-import { UltimaTransacaoCard } from "./ultima-transacao-card";
+import { ConciliacaoContasBar } from "./conciliacao-contas-bar";
 import { api } from "@/lib/axios";
 import { toast } from "@/lib/toast";
 
 export function LancamentosContainer() {
+  const router = useRouter();
+  const pathname = usePathname();
   const searchParams = useSearchParams();
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingTransacao, setEditingTransacao] = useState<any | null>(null);
+
+  const handleSelectConta = (contaId?: number) => {
+    const params = new URLSearchParams(searchParams.toString());
+    if (contaId) {
+      params.set("contaId", String(contaId));
+    } else {
+      params.delete("contaId");
+    }
+    const qs = params.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  };
 
   const handleOpenForm = () => {
     setEditingTransacao(null);
@@ -86,6 +99,7 @@ export function LancamentosContainer() {
     origem: searchParams.get("origem") || undefined,
     categoriaId: searchParams.get("categoriaId") ? Number(searchParams.get("categoriaId")) : undefined,
     contaId: searchParams.get("contaId") ? Number(searchParams.get("contaId")) : undefined,
+    ordem: (searchParams.get("ordem") === "asc" ? "asc" : "desc") as "asc" | "desc",
     page,
     size: pageSize,
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -112,14 +126,20 @@ export function LancamentosContainer() {
         </div>
       </div>
 
-      <UltimaTransacaoCard 
-        contaId={filters.contaId} 
-        onNewTransactionFromDate={handleOpenFormFromDate} 
+      <ConciliacaoContasBar
+        selectedContaId={filters.contaId}
+        onSelectConta={handleSelectConta}
       />
 
       <TransacoesFilters currentFilters={filters} />
       
-      <TransacoesTable filters={filters} onEdit={handleEdit} page={page} onPageChange={setPage} />
+      <TransacoesTable
+        filters={filters}
+        onEdit={handleEdit}
+        page={page}
+        onPageChange={setPage}
+        onSelectConta={handleSelectConta}
+      />
 
       <TransacaoFormDialog 
         open={isFormOpen} 

@@ -195,6 +195,8 @@ export interface Conta {
   cor: string | null;
   icone: string | null;
   ativa: boolean;
+  dataUltimaConciliacao?: string | null;
+  notaUltimaConciliacao?: string | null;
   createdAt: string;
 }
 
