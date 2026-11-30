@@ -23,6 +23,7 @@ import type { CategoriaRelatorio } from "@/types";
 import { CategoriaAccordion } from "@/features/relatorios/components/CategoriaAccordion";
 import { MonthYearSelector } from "@/features/relatorios/components/MonthYearSelector";
 import { RelatorioTrendChart } from "@/features/relatorios/components/RelatorioTrendChart";
+import { TermometroRendaPanel } from "@/features/relatorios/components/TermometroRendaPanel";
 
 const SEGMENT_COLORS = [
   "#ffffff",
@@ -427,6 +428,27 @@ export default function RelatoriosPage() {
 
         {/* 2. Tendência Histórica (6M / 12M) */}
         <RelatorioTrendChart />
+
+        {/* 2.5 Termômetro de Gastos sobre o que Entrou no Mês (Especialistas) */}
+        {!isLoading && gastosCats.length > 0 && (
+          <TermometroRendaPanel
+            categorias={gastosCats}
+            totalSaidas={totalSaidas}
+            totalEntradasMes={totalEntradas}
+            mediaMensalEntradas={mediaMensalEntradas}
+            onSelectCategoria={(cat) => {
+              setActiveType("saidas");
+              const key = `saidas-${cat.categoriaId ?? "sem-categoria"}`;
+              setOpenIds((prev) => new Set(prev).add(key));
+              setTimeout(() => {
+                const el = document.getElementById(
+                  `categoria-${cat.categoriaId ?? "sem-categoria"}`
+                );
+                el?.scrollIntoView({ behavior: "smooth", block: "center" });
+              }, 80);
+            }}
+          />
+        )}
 
         {/* 3. Explorador Hierárquico */}
         <section className="glass-panel rounded-2xl p-5 space-y-5">
