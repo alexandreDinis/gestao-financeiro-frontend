@@ -26,6 +26,7 @@ export interface TransacoesFilters {
   tipoDespesa?: string;
   contaId?: number;
   categoriaId?: number;
+  ordem?: "asc" | "desc";
   page?: number;
   size?: number;
 }
