@@ -29,10 +29,25 @@ import { ArrowUpRight, ArrowDownRight, FolderTree } from "lucide-react";
 import type { Categoria, CategoriaRequest, ApiResponse } from "@/types";
 import { TipoCategoria } from "@/types";
 
+const COLOR_PALETTE = [
+  "#ef4444",
+  "#f97316",
+  "#f59e0b",
+  "#10b981",
+  "#14b8a6",
+  "#06b6d4",
+  "#3b82f6",
+  "#6366f1",
+  "#8b5cf6",
+  "#ec4899",
+  "#94a3b8",
+  "#f8fafc",
+];
+
 const EMPTY_FORM: CategoriaRequest = {
   nome: "",
   tipo: TipoCategoria.DESPESA,
-  cor: "",
+  cor: "#3b82f6",
   icone: "",
   categoriaPaiId: null,
 };
@@ -201,25 +216,38 @@ export function CategoriaFormDialog({
             </Select>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="cat-cor">Cor (opcional)</Label>
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <Label htmlFor="cat-cor">Cor de identificação</Label>
+              <span className="text-[11px] font-mono text-muted-foreground">
+                {form.cor || "#3b82f6"}
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {COLOR_PALETTE.map((hex) => {
+                const active = (form.cor || "#3b82f6").toLowerCase() === hex.toLowerCase();
+                return (
+                  <button
+                    key={hex}
+                    type="button"
+                    onClick={() => setForm({ ...form, cor: hex })}
+                    className={`h-7 w-7 rounded-full border-2 transition-transform ${
+                      active
+                        ? "border-white scale-110 shadow-[0_0_10px_rgba(255,255,255,0.35)]"
+                        : "border-transparent hover:scale-105"
+                    }`}
+                    style={{ backgroundColor: hex }}
+                    title={hex}
+                  />
+                );
+              })}
               <Input
                 id="cat-cor"
                 type="color"
                 value={form.cor || "#3b82f6"}
                 onChange={(e) => setForm({ ...form, cor: e.target.value })}
-                className="bg-black/40 border-border/50 h-10 p-1 cursor-pointer"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="cat-icone">Ícone (opcional)</Label>
-              <Input
-                id="cat-icone"
-                placeholder="tag"
-                value={form.icone || ""}
-                onChange={(e) => setForm({ ...form, icone: e.target.value })}
-                className="bg-black/40 border-border/50 focus:border-primary/50"
+                className="bg-black/40 border-border/50 h-7 w-9 p-0.5 cursor-pointer rounded-md"
+                title="Escolher cor personalizada"
               />
             </div>
           </div>
