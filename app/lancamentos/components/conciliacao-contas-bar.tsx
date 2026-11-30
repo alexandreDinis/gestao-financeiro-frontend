@@ -132,24 +132,24 @@ export function ConciliacaoContasBar({
   if (isLoading || !contas || contas.length === 0) return null;
 
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-          <MapPin size={14} className="text-emerald-400" />
+        <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+          <MapPin size={15} className="text-emerald-400" />
           <span>Onde eu parei (Conciliação por Conta &amp; Cartão)</span>
         </div>
         {selectedContaId && (
           <button
             type="button"
             onClick={() => onSelectConta(undefined)}
-            className="text-xs text-muted-foreground hover:text-foreground underline underline-offset-4"
+            className="text-xs font-medium text-sky-300 hover:text-sky-200 underline underline-offset-4"
           >
             Mostrar todas as contas
           </button>
         )}
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
         {contas.map((conta) => {
           const isSelected = selectedContaId === conta.id;
           const isCartao = conta.tipo === TipoConta.CARTAO_CREDITO;
@@ -183,7 +183,7 @@ export function ConciliacaoContasBar({
             <div
               key={conta.id}
               onClick={() => onSelectConta(isSelected ? undefined : conta.id)}
-              className={`glass-panel p-3.5 rounded-2xl border transition-all cursor-pointer flex flex-col gap-2.5 ${
+              className={`glass-panel p-4 rounded-2xl border transition-all cursor-pointer flex flex-col gap-3 ${
                 isSelected
                   ? "border-white/65 bg-white/[0.07] ring-1 ring-white/20"
                   : "border-white/10 hover:border-white/25 hover:bg-white/[0.03]"
@@ -191,33 +191,33 @@ export function ConciliacaoContasBar({
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <div className="flex items-center gap-1.5 text-sm font-bold text-foreground truncate">
+                  <div className="flex items-center gap-1.5 text-base font-bold text-foreground truncate">
                     {isCartao ? (
-                      <CreditCard size={13} className="shrink-0 text-violet-300" />
+                      <CreditCard size={15} className="shrink-0 text-violet-300" />
                     ) : (
-                      <Wallet size={13} className="shrink-0 text-emerald-400" />
+                      <Wallet size={15} className="shrink-0 text-emerald-400" />
                     )}
                     <span className="truncate">{conta.nome}</span>
                   </div>
-                  <div className="text-[10px] text-muted-foreground">
+                  <div className="text-xs text-muted-foreground mt-0.5">
                     {TIPO_CONTA_LABELS[conta.tipo] || conta.tipo}
                   </div>
                 </div>
                 <span
-                  className={`text-[10px] font-bold px-2 py-0.5 rounded-full border shrink-0 ${statusClass}`}
+                  className={`text-xs font-semibold px-2.5 py-0.5 rounded-full border shrink-0 ${statusClass}`}
                 >
                   {statusLabel}
                 </span>
               </div>
 
-              <div className="p-2 rounded-xl bg-black/40 border border-white/10 text-[11px]">
-                <div className="font-semibold text-foreground">
+              <div className="p-2.5 rounded-xl bg-black/40 border border-white/10 space-y-1">
+                <div className="text-sm font-semibold text-foreground">
                   {conta.dataUltimaConciliacao
                     ? `Conferido até ${formatDateBr(conta.dataUltimaConciliacao)}`
                     : "Nunca conciliado"}
                 </div>
                 <div
-                  className="text-[10px] text-muted-foreground truncate mt-0.5"
+                  className="text-xs text-zinc-300/90 line-clamp-2 leading-snug"
                   title={conta.notaUltimaConciliacao || undefined}
                 >
                   {conta.notaUltimaConciliacao ||
@@ -225,8 +225,8 @@ export function ConciliacaoContasBar({
                 </div>
               </div>
 
-              <div className="flex items-center justify-between gap-2 mt-auto pt-0.5">
-                <span className={`text-xs font-bold text-foreground ${moneyClass}`}>
+              <div className="flex items-center justify-between gap-2 mt-auto pt-1">
+                <span className={`text-sm font-bold text-foreground ${moneyClass}`}>
                   {isCartao ? "Saldo: " : ""}
                   {fmtBRL(conta.saldoAtual || 0)}
                 </span>
@@ -236,9 +236,9 @@ export function ConciliacaoContasBar({
                     e.stopPropagation();
                     openModal(conta);
                   }}
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-lg border border-emerald-500/35 bg-emerald-500/12 text-emerald-300 hover:bg-emerald-500/25 transition-colors"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg border border-emerald-500/35 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25 transition-colors"
                 >
-                  <Check size={12} />
+                  <Check size={13} />
                   Marcar ponto
                 </button>
               </div>
