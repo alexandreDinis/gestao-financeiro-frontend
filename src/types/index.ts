@@ -297,6 +297,8 @@ export interface Vencimento {
   transacaoId?: number | null;
   parcelaId?: number | null;
   contaId?: number | null;
+  dividaId?: number | null;
+  pausarPrevisao?: boolean;
   descricao: string;
   valor: number;
   dataVencimento: string;

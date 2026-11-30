@@ -11,9 +11,10 @@ import { useUpdateRecorrencia } from "@/hooks/use-recorrencias";
 import { useCartoesQuery } from "@/features/cartoes/hooks/use-cartoes-query";
 import { useCompraCartaoMutation, useAtualizarCompraCartaoMutation } from "@/features/cartoes/hooks/use-cartoes-mutation";
 import { useCriarDividaMutation } from "@/features/dividas/hooks/use-dividas-mutation";
-import { DividaRequest } from "@/features/dividas/types";
+import { DividaRequest, ModalidadeDivida } from "@/features/dividas/types";
 import { usePessoasQuery } from "@/features/pessoas/hooks/use-pessoas-query";
 import { PessoaFormDialog } from "@/features/pessoas/components/pessoa-form-dialog";
+import { useAtualizarConciliacaoMutation } from "./conciliacao-contas-bar";
 import { format, addMonths, parseISO } from "date-fns";
 
 import { TipoTransacao, TipoConta, Conta, Categoria, ApiResponse, TipoCategoria } from "@/types";
@@ -41,7 +42,7 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
-import { ArrowDownRight, ArrowUpRight, ArrowLeftRight, CalendarIcon, Repeat, Check, ChevronsUpDown, CreditCard, Search, Plus, History, Save, LogOut } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, ArrowLeftRight, CalendarIcon, Repeat, Check, ChevronsUpDown, CreditCard, Search, Plus, History, Save, LogOut, MapPin, Sparkles, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useState, useEffect, useRef } from "react";
 import { CategoriaFormDialog } from "../../categorias/components/categoria-form-dialog";
@@ -101,8 +102,48 @@ const transacaoSchema = z.object({
 
 type TransacaoFormValues = z.infer<typeof transacaoSchema>;
 
-export function TransacaoForm({ onSuccess, initialData }: { onSuccess: () => void, initialData?: any }) {
+const AUTO_CAT_RULES: { keys: string[]; catHints: string[]; tipo?: TipoTransacao }[] = [
+  { keys: ["ifood", "rappi", "delivery", "uber eats"], catHints: ["ifood", "delivery", "alimenta"], tipo: TipoTransacao.DESPESA },
+  { keys: ["mercado", "supermercado", "assai", "assaí", "padaria", "feira", "açougue", "hortifruti"], catHints: ["alimenta", "mercado"], tipo: TipoTransacao.DESPESA },
+  { keys: ["uber", "99", "posto", "gasolina", "combustivel", "estacionamento", "pedagio", "ipva"], catHints: ["transport", "carro", "veic"], tipo: TipoTransacao.DESPESA },
+  { keys: ["aluguel", "luz", "energia", "agua", "água", "internet", "condominio", "faxina"], catHints: ["moradia", "casa"], tipo: TipoTransacao.DESPESA },
+  { keys: ["restaurante", "bar", "cinema", "lazer", "show", "viagem"], catHints: ["lazer", "alimenta"], tipo: TipoTransacao.DESPESA },
+  { keys: ["farmacia", "farmácia", "medico", "médico", "dentista", "exame", "saude", "saúde"], catHints: ["saude", "saúde"], tipo: TipoTransacao.DESPESA },
+  { keys: ["fiap", "curso", "faculdade", "livro", "udemy", "escola"], catHints: ["educa"], tipo: TipoTransacao.DESPESA },
+  { keys: ["dividendo", "jcp", "rendimento", "provento"], catHints: ["dividendo", "invest", "rendimento"], tipo: TipoTransacao.RECEITA },
+  { keys: ["salario", "salário", "freela", "pagamento recebido"], catHints: ["salario", "salário", "renda"], tipo: TipoTransacao.RECEITA },
+];
+
+const MODALIDADES_DIVIDA_OPTS: { id: ModalidadeDivida; label: string }[] = [
+  { id: "FINANCIAMENTO", label: "Financiamento" },
+  { id: "BOLETO", label: "Boleto" },
+  { id: "CARNE", label: "Carnê" },
+  { id: "EMPRESTIMO", label: "Empréstimo" },
+  { id: "SALDO_ABERTO", label: "Saldo Aberto" },
+  { id: "OUTROS", label: "Outros" },
+];
+
+export function TransacaoForm({
+  onSuccess,
+  initialData,
+  defaultContaId,
+}: {
+  onSuccess: () => void;
+  initialData?: any;
+  defaultContaId?: number;
+}) {
   const closeAfterSaveRef = useRef(true);
+  const manualCatPickedRef = useRef(false);
+  const conciliarMutation = useAtualizarConciliacaoMutation();
+  const [sessionCount, setSessionCount] = useState(0);
+  const [marcarCheckpoint, setMarcarCheckpoint] = useState(false);
+  const [autoSuggestedCat, setAutoSuggestedCat] = useState(false);
+  const [obsOpen, setObsOpen] = useState(Boolean(initialData?.observacao));
+  const [modalidadeDivida, setModalidadeDivida] = useState<ModalidadeDivida>("FINANCIAMENTO");
+  const [credorDivida, setCredorDivida] = useState("");
+  const [refMensalSaldoAberto, setRefMensalSaldoAberto] = useState<number>(0);
+  const [valorParcelaSim, setValorParcelaSim] = useState<number>(0);
+  const lastEditedSimRef = useRef<"total" | "parcela">("total");
   const createMutation = useCreateTransacao();
   const updateMutation = useUpdateTransacao();
   const updateRecorrenteMutation = useUpdateRecorrencia();
@@ -176,7 +217,7 @@ export function TransacaoForm({ onSuccess, initialData }: { onSuccess: () => voi
       dataVencimento: null,
       tipoDespesa: null,
       categoriaId: null,
-      contaOrigemId: null,
+      contaOrigemId: defaultContaId || null,
       contaDestinoId: null,
       observacao: null,
       isRecorrente: false,
@@ -221,6 +262,7 @@ export function TransacaoForm({ onSuccess, initialData }: { onSuccess: () => voi
     contaId: contaOrigemSelecionada || undefined,
     tipo: tipoSelecionado as any
   });
+  const watchDescricao = watch("descricao");
   const watchValor = watch("valor");
   const watchData = watch("data");
   const isRecorrente = watch("isRecorrente");
@@ -230,6 +272,61 @@ export function TransacaoForm({ onSuccess, initialData }: { onSuccess: () => voi
   const isTransferencia = tipoSelecionado === TipoTransacao.TRANSFERENCIA;
   const isDespesa = tipoSelecionado === TipoTransacao.DESPESA;
   const isCartao = cartoes.some(c => c.contaId === contaOrigemSelecionada);
+  const contaSelecionadaObj = contas.find(c => c.id === contaOrigemSelecionada);
+
+  // Auto-sugestão de categoria pela descrição (apenas em criação e se o usuário não escolheu manualmente)
+  useEffect(() => {
+    if (initialData?.id || manualCatPickedRef.current || isTransferencia) return;
+    const q = (watchDescricao || "").toLowerCase().trim();
+    if (q.length < 3) {
+      setAutoSuggestedCat(false);
+      return;
+    }
+    const rule = AUTO_CAT_RULES.find((r) => r.keys.some((k) => q.includes(k)));
+    if (!rule) return;
+    if (rule.tipo && rule.tipo !== tipoSelecionado) {
+      setValue("tipo", rule.tipo);
+    }
+    const targetTipoCat = (rule.tipo || tipoSelecionado) === TipoTransacao.RECEITA ? "RECEITA" : "DESPESA";
+    const matchedCat = categorias.find(
+      (c) =>
+        c.tipo === targetTipoCat &&
+        rule.catHints.some((hint) => c.nome.toLowerCase().includes(hint))
+    );
+    if (matchedCat) {
+      setValue("categoriaId", matchedCat.id);
+      setAutoSuggestedCat(true);
+    }
+  }, [watchDescricao, categorias, initialData?.id, isTransferencia, setValue, tipoSelecionado]);
+
+  // Sincronização bidirecional Valor Total <-> Valor da Parcela em Parcelado/Financiamento
+  useEffect(() => {
+    if (!isParcelado || isCartao || modalidadeDivida === "SALDO_ABERTO") return;
+    const qtd = Number(numParcelasCount) || 0;
+    if (qtd < 2) return;
+    if (lastEditedSimRef.current === "total") {
+      const calc = watchValor > 0 ? Math.round((watchValor / qtd) * 100) / 100 : 0;
+      setValorParcelaSim(calc);
+    } else if (valorParcelaSim > 0) {
+      const calcTotal = Math.round(valorParcelaSim * qtd * 100) / 100;
+      if (calcTotal !== watchValor) {
+        setValue("valor", calcTotal);
+      }
+    }
+  }, [watchValor, numParcelasCount, isParcelado, isCartao, modalidadeDivida]);
+
+  const shiftDate = (deltaDays: number) => {
+    const base = watchData || new Date().toISOString().split("T")[0];
+    const dt = new Date(base + "T12:00:00");
+    dt.setDate(dt.getDate() + deltaDays);
+    setValue("data", dt.toISOString().split("T")[0]);
+  };
+
+  const setQuickDate = (offsetFromToday: number) => {
+    const dt = new Date();
+    dt.setDate(dt.getDate() + offsetFromToday);
+    setValue("data", dt.toISOString().split("T")[0]);
+  };
 
   // Unified "Modalidade" logic
   const modalidade = isRecorrente ? "RECORRENTE" : isParcelado ? "PARCELADO" : "UNICO";
@@ -317,14 +414,21 @@ export function TransacaoForm({ onSuccess, initialData }: { onSuccess: () => voi
         } else {
           await compraCartaoMutation.mutateAsync(compraPayload);
         }
-      } else if (data.isParcelado && data.numParcelas && data.numParcelas >= 2) {
+      } else if (data.isParcelado && (modalidadeDivida === "SALDO_ABERTO" || (data.numParcelas && data.numParcelas >= 2))) {
+        const isUsaPessoa = modalidadeDivida === "EMPRESTIMO" || modalidadeDivida === "SALDO_ABERTO";
+        const diaVenc = data.data ? new Date(data.data + "T12:00:00").getDate() : undefined;
         const dividaPayload: DividaRequest = {
-          pessoaId: data.pessoaId || undefined,
+          pessoaId: isUsaPessoa ? (data.pessoaId || undefined) : undefined,
+          credor: !isUsaPessoa && credorDivida.trim() ? credorDivida.trim() : undefined,
+          modalidade: modalidadeDivida,
+          categoriaId: data.categoriaId || undefined,
           descricao: data.descricao,
           tipo: data.tipo === TipoTransacao.RECEITA ? 'A_RECEBER' : 'A_PAGAR',
           valorTotal: data.valor,
           dataInicio: data.data,
-          parcelas: data.numParcelas,
+          parcelas: modalidadeDivida === "SALDO_ABERTO" ? 1 : (data.numParcelas || 2),
+          valorParcelaRecorrente: modalidadeDivida === "SALDO_ABERTO" && refMensalSaldoAberto > 0 ? refMensalSaldoAberto : undefined,
+          diaVencimento: modalidadeDivida === "SALDO_ABERTO" ? diaVenc : undefined,
           observacao: data.observacao || undefined,
         };
         await criarDividaMutation.mutateAsync(dividaPayload);
@@ -346,9 +450,33 @@ export function TransacaoForm({ onSuccess, initialData }: { onSuccess: () => voi
           await createMutation.mutateAsync(payload as any);
         }
       }
-      reset();
+
+      // Se o usuário marcou "Atualizar ponto Onde eu parei", salva o checkpoint da conta
+      if (marcarCheckpoint && data.contaOrigemId) {
+        const fmtVal = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(data.valor);
+        await conciliarMutation.mutateAsync({
+          contaId: data.contaOrigemId,
+          dataUltimaConciliacao: data.data,
+          notaUltimaConciliacao: `Último: ${data.descricao} (${fmtVal})`,
+        });
+      }
+
       if (closeAfterSaveRef.current) {
+        reset();
         onSuccess();
+      } else {
+        // Fluxo contínuo "Salvar e Próximo": mantém Conta, Data e Tipo; limpa apenas Descrição e Valor
+        setSessionCount((c) => c + 1);
+        setValue("descricao", "");
+        setValue("valor", 0);
+        setValue("observacao", "");
+        setMarcarCheckpoint(false);
+        setAutoSuggestedCat(false);
+        manualCatPickedRef.current = false;
+        setValorParcelaSim(0);
+        setTimeout(() => {
+          document.getElementById("descricao")?.focus();
+        }, 50);
       }
     } catch (e) {
       console.error("Form error:", e);
@@ -363,37 +491,50 @@ export function TransacaoForm({ onSuccess, initialData }: { onSuccess: () => voi
     <>
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-5 mt-4">
       
-      {/* Last Transaction Indicator Banner */}
-      {ultimaTransacao && !initialData?.id && (
-        <div className="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-slate-900/90 border border-slate-800 text-xs text-slate-300">
-          <div className="flex items-center gap-2">
-            <History size={14} className="text-primary shrink-0" />
-            <span>
-              Últim{tipoSelecionado === "RECEITA" ? "a entrada" : tipoSelecionado === "DESPESA" ? "a saída" : "o lançamento"} no extrato: <strong className="text-white">{ultimaTransacao.descricao}</strong> em{" "}
-              <strong className="text-white">{format(parseISO(ultimaTransacao.data), "dd/MM/yyyy")}</strong>
-            </span>
+      {/* Context Banner: Conta selecionada + Contador da Sessão */}
+      {!initialData?.id && (contaSelecionadaObj || sessionCount > 0) && (
+        <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-sky-400/15 border border-sky-400/35 text-xs text-sky-100">
+          <div className="flex items-center gap-2 min-w-0">
+            <MapPin size={14} className="text-sky-300 shrink-0" />
+            {contaSelecionadaObj ? (
+              <span className="truncate">
+                Conta ativa: <strong className="text-white">{contaSelecionadaObj.nome}</strong>
+                {contaSelecionadaObj.dataUltimaConciliacao
+                  ? ` · Conferido até ${contaSelecionadaObj.dataUltimaConciliacao.split("-").reverse().join("/")}`
+                  : ""}
+              </span>
+            ) : (
+              <span>Modo lançamento contínuo ativo</span>
+            )}
           </div>
+          {sessionCount > 0 && (
+            <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 shrink-0">
+              ✓ {sessionCount} {sessionCount === 1 ? "lançado" : "lançados"} nesta sessão
+            </span>
+          )}
         </div>
       )}
 
-      {/* Type Selector */}
-      <div className="grid grid-cols-3 gap-2">
+      {/* Type Selector — pílula horizontal compacta */}
+      <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-black/45 border border-white/10">
          {[TipoTransacao.DESPESA, TipoTransacao.RECEITA, TipoTransacao.TRANSFERENCIA].map((t) => (
            <label 
              key={t}
-             className={`flex flex-col items-center justify-center p-3 rounded-lg border cursor-pointer transition-all ${
+             className={`flex items-center justify-center gap-1.5 h-9 px-2 rounded-lg border cursor-pointer transition-all text-xs font-bold ${
                tipoSelecionado === t 
-                 ? t === TipoTransacao.DESPESA ? 'bg-red-500/20 border-red-500' 
-                 : t === TipoTransacao.RECEITA ? 'bg-green-500/20 border-green-500'
-                 : 'bg-blue-500/20 border-blue-500'
-                 : 'bg-black/30 border-border/40 hover:bg-white/5'
+                 ? t === TipoTransacao.DESPESA
+                   ? 'bg-rose-500/15 border-rose-400/45 text-rose-300' 
+                   : t === TipoTransacao.RECEITA
+                   ? 'bg-emerald-500/15 border-emerald-400/45 text-emerald-300'
+                   : 'bg-sky-500/15 border-sky-400/45 text-sky-300'
+                 : 'border-transparent text-muted-foreground hover:text-foreground hover:bg-white/[0.04]'
              }`}
            >
              <input type="radio" value={t} {...register("tipo")} className="sr-only" />
-             {t === TipoTransacao.DESPESA && <ArrowDownRight size={20} className={tipoSelecionado === t ? 'text-red-400' : 'text-muted-foreground'} />}
-             {t === TipoTransacao.RECEITA && <ArrowUpRight size={20} className={tipoSelecionado === t ? 'text-green-400' : 'text-muted-foreground'} />}
-             {t === TipoTransacao.TRANSFERENCIA && <ArrowLeftRight size={20} className={tipoSelecionado === t ? 'text-blue-400' : 'text-muted-foreground'} />}
-             <span className={`text-xs mt-1 font-medium ${tipoSelecionado === t ? 'text-white' : 'text-muted-foreground'}`}>
+             {t === TipoTransacao.DESPESA && <ArrowDownRight size={14} />}
+             {t === TipoTransacao.RECEITA && <ArrowUpRight size={14} />}
+             {t === TipoTransacao.TRANSFERENCIA && <ArrowLeftRight size={14} />}
+             <span>
                {t === TipoTransacao.DESPESA ? 'Despesa' : t === TipoTransacao.RECEITA ? 'Receita' : 'Transferência'}
              </span>
            </label>
@@ -431,6 +572,7 @@ export function TransacaoForm({ onSuccess, initialData }: { onSuccess: () => voi
                  decimalSeparator=","
                  prefix="R$ "
                  decimalScale={2}
+                 onFocus={() => { lastEditedSimRef.current = "total"; }}
                  fixedDecimalScale
                  allowNegative={false}
                  onValueChange={(values) => onChange(values.floatValue || 0)}
@@ -587,7 +729,14 @@ export function TransacaoForm({ onSuccess, initialData }: { onSuccess: () => voi
 
         {/* Dynamic Second Field */}
         <div className="space-y-2">
-          <Label>{isTransferencia ? "Conta de Destino" : "Categoria"}</Label>
+          <div className="flex items-center justify-between gap-2">
+            <Label>{isTransferencia ? "Conta de Destino" : "Categoria"}</Label>
+            {!isTransferencia && autoSuggestedCat && (
+              <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-violet-500/15 border border-violet-500/35 text-violet-300">
+                <Sparkles size={10} /> Auto-sugerida
+              </span>
+            )}
+          </div>
           
           {isTransferencia ? (
             <Controller
@@ -771,29 +920,29 @@ export function TransacaoForm({ onSuccess, initialData }: { onSuccess: () => voi
           {errors.categoriaId && !isTransferencia && <p className="text-red-400 text-xs mt-1">{errors.categoriaId.message}</p>}
         </div>
 
-        {/* Modalidade / Agendamento */}
+        {/* Modalidade / Agendamento — botões horizontais compactos */}
         {!isTransferencia && (
-          <div className="space-y-2 md:col-span-2">
-            <Label>Modalidade do Lançamento</Label>
-            <div className="grid grid-cols-3 gap-3 mt-1">
+          <div className="space-y-1.5 md:col-span-2">
+            <Label className="text-xs text-muted-foreground">Modalidade do Lançamento</Label>
+            <div className="grid grid-cols-3 gap-2">
               {[
-                { id: "UNICO", label: "Lançamento Único", icon: Check },
+                { id: "UNICO", label: "À Vista / Simples", icon: Check },
                 { id: "RECORRENTE", label: "Fixo / Assinatura", icon: Repeat },
-                { id: "PARCELADO", label: "Parcelado", icon: CalendarIcon },
+                { id: "PARCELADO", label: "Parcelado / Financ.", icon: CalendarIcon },
               ].map((m) => (
                 <button
                   key={m.id}
                   type="button"
                   onClick={() => setModalidade(m.id as any)}
                   className={cn(
-                    "flex flex-col items-center justify-center gap-2 p-3 rounded-lg border transition-all h-20",
+                    "flex items-center justify-center gap-1.5 h-9 px-2.5 rounded-xl border text-xs font-semibold transition-all",
                     modalidade === m.id 
-                      ? "bg-primary/20 border-primary text-white" 
-                      : "bg-black/30 border-border/40 hover:bg-white/5 text-muted-foreground"
+                      ? "bg-white/15 border-white/55 text-white" 
+                      : "bg-black/35 border-white/10 hover:bg-white/[0.05] hover:border-white/25 text-muted-foreground"
                   )}
                 >
-                  <m.icon size={18} className={modalidade === m.id ? "text-primary" : ""} />
-                  <span className="text-[10px] font-semibold uppercase tracking-wider">{m.label}</span>
+                  <m.icon size={13} className={modalidade === m.id ? "text-white shrink-0" : "shrink-0"} />
+                  <span className="truncate">{m.label}</span>
                 </button>
               ))}
             </div>
@@ -813,6 +962,36 @@ export function TransacaoForm({ onSuccess, initialData }: { onSuccess: () => voi
               className="pl-10 bg-transparent"
               {...register("data")}
             />
+          </div>
+          <div className="flex flex-wrap gap-1.5 pt-0.5">
+            <button
+              type="button"
+              onClick={() => shiftDate(-1)}
+              className="text-[10px] font-semibold px-2 py-1 rounded-md border border-white/10 bg-white/[0.04] text-muted-foreground hover:text-foreground hover:border-white/25 transition-colors"
+            >
+              ← -1 dia
+            </button>
+            <button
+              type="button"
+              onClick={() => setQuickDate(-1)}
+              className="text-[10px] font-semibold px-2 py-1 rounded-md border border-white/10 bg-white/[0.04] text-muted-foreground hover:text-foreground hover:border-white/25 transition-colors"
+            >
+              Ontem
+            </button>
+            <button
+              type="button"
+              onClick={() => setQuickDate(0)}
+              className="text-[10px] font-semibold px-2 py-1 rounded-md border border-white/10 bg-white/[0.04] text-muted-foreground hover:text-foreground hover:border-white/25 transition-colors"
+            >
+              Hoje
+            </button>
+            <button
+              type="button"
+              onClick={() => shiftDate(1)}
+              className="text-[10px] font-semibold px-2 py-1 rounded-md border border-white/10 bg-white/[0.04] text-muted-foreground hover:text-foreground hover:border-white/25 transition-colors"
+            >
+              +1 dia →
+            </button>
           </div>
         </div>
 
@@ -947,102 +1126,235 @@ export function TransacaoForm({ onSuccess, initialData }: { onSuccess: () => voi
         </div>
       )}
 
-      {/* Manual Installments row */}
+      {/* Manual Installments / Financiamento / Boleto / Empréstimo / Saldo Aberto */}
       {isParcelado && !isCartao && (
-        <div className="p-4 rounded-lg border border-purple-500/20 bg-purple-500/5 space-y-4 animate-in fade-in slide-in-from-top-2 duration-300">
-          <div className="flex items-center gap-2 text-purple-400">
-            <CalendarIcon size={18} />
-            <span className="text-sm font-semibold uppercase tracking-wider">Configuração de Parcelamento</span>
+        <div className="p-4 rounded-xl border border-purple-500/25 bg-purple-500/[0.06] space-y-4 animate-in fade-in slide-in-from-top-2 duration-300">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-purple-300">
+              <CalendarIcon size={16} />
+              <span className="text-xs font-bold uppercase tracking-wider">Modalidade &amp; Parcelamento</span>
+            </div>
+            <span className="text-[10px] text-emerald-300">Categoria vinculada automaticamente</span>
           </div>
 
-          {isParcelado && (
-            <div className="space-y-4 pt-4 border-t border-purple-500/10">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label>Quantidade de Parcelas</Label>
-                  <Input 
-                    type="number" 
-                    min={2} 
-                    max={360}
-                    {...register("numParcelas")}
-                    placeholder="2"
-                    className="bg-transparent"
-                  />
-                  {errors.numParcelas && <p className="text-red-400 text-xs mt-1">{errors.numParcelas.message}</p>}
-                </div>
+          {/* Chips de Modalidade da Dívida */}
+          <div className="flex flex-wrap gap-1.5">
+            {MODALIDADES_DIVIDA_OPTS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setModalidadeDivida(opt.id)}
+                className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition-colors ${
+                  modalidadeDivida === opt.id
+                    ? "bg-primary text-primary-foreground border-primary"
+                    : "bg-black/35 border-white/10 text-muted-foreground hover:text-foreground hover:border-white/25"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
 
+          <div className="space-y-4 pt-3 border-t border-purple-500/15">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* Empréstimo ou Saldo Aberto -> Lista de Pessoas + Nova Pessoa no dropdown */}
+              {modalidadeDivida === "EMPRESTIMO" || modalidadeDivida === "SALDO_ABERTO" ? (
                 <div className="space-y-2">
-                  <Label>Pessoa/Credor</Label>
+                  <Label className="text-xs">Pessoa</Label>
                   <Controller
                     name="pessoaId"
                     control={control}
                     render={({ field }) => (
-                      <Select 
+                      <Select
                         onValueChange={(val) => {
                           if (val === "new") {
                             setInlinePessoaOpen(true);
                           } else {
                             field.onChange(val ? parseInt(val) : null);
                           }
-                        }} 
+                        }}
                         value={field.value?.toString() || ""}
                       >
-                        <SelectTrigger className="bg-transparent">
-                          <SelectValue placeholder="Selecione o credor" />
+                        <SelectTrigger className="w-full bg-black/40 border-white/15">
+                          <SelectValue placeholder="Selecione a pessoa" />
                         </SelectTrigger>
-                        <SelectContent className="max-h-[300px]">
-                          <SelectItem value="new" className="text-primary font-bold focus:bg-primary/20 focus:text-primary cursor-pointer">
-                            + Cadastrar Nova Pessoa
+                        <SelectContent className="max-h-[300px] min-w-[220px]">
+                          <SelectItem value="new" className="text-emerald-400 font-semibold cursor-pointer">
+                            + Nova Pessoa
                           </SelectItem>
                           {pessoas.map((p) => (
-                            <SelectItem key={p.id} value={p.id?.toString() || ""}>{p.nome}</SelectItem>
+                            <SelectItem key={p.id} value={p.id?.toString() || ""}>
+                              {p.nome}
+                            </SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
                     )}
                   />
                 </div>
-              </div>
+              ) : (
+                /* Financiamento / Boleto / Carnê / Outros -> Instituição / Credor */
+                <div className="space-y-2">
+                  <Label className="text-xs">Instituição / Credor</Label>
+                  <Input
+                    type="text"
+                    value={credorDivida}
+                    onChange={(e) => setCredorDivida(e.target.value)}
+                    placeholder="Ex: Santander Financiamento, FIAP..."
+                    className="bg-black/40 border-white/15"
+                  />
+                </div>
+              )}
 
-              {showPreview && manualParcelas.length > 0 && (
-                <div className="mt-4 space-y-2">
-                  <Label className="text-xs text-purple-400 uppercase tracking-widest font-bold">Resumo das Parcelas</Label>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
-                    {manualParcelas.map((p) => (
-                      <div key={p.id} className="p-2 rounded border border-purple-500/10 bg-black/20 text-[10px]">
-                        <div className="flex justify-between items-center mb-1">
-                          <span className="text-muted-foreground">{p.id}ª</span>
-                          <span className="text-purple-300">R$ {p.valor.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</span>
-                        </div>
-                        <div className="text-muted-foreground flex items-center gap-1">
-                          <CalendarIcon size={8} />
-                          {format(new Date(p.vencimento + "T12:00:00"), "dd/MM/yy")}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                  {somaParcelas !== watchValor && (
-                    <p className="text-[10px] text-orange-400 italic">
-                      * Ajuste de centavos aplicado na última parcela. Total: R$ {somaParcelas.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-                    </p>
+              {/* Saldo Aberto -> Referência Mensal; demais -> Quantidade de Parcelas */}
+              {modalidadeDivida === "SALDO_ABERTO" ? (
+                <div className="space-y-2">
+                  <Label className="text-xs">Referência Mensal (R$ — opcional)</Label>
+                  <NumericFormat
+                    value={refMensalSaldoAberto || ""}
+                    thousandSeparator="."
+                    decimalSeparator=","
+                    prefix="R$ "
+                    decimalScale={2}
+                    fixedDecimalScale
+                    allowNegative={false}
+                    placeholder="Ex: R$ 600,00"
+                    onValueChange={(v) => setRefMensalSaldoAberto(v.floatValue || 0)}
+                    customInput={Input}
+                    className="bg-black/40 border-white/15 font-bold tabular-nums"
+                  />
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <Label className="text-xs">Quantidade de Parcelas</Label>
+                  <Input
+                    type="number"
+                    min={2}
+                    max={360}
+                    {...register("numParcelas")}
+                    placeholder="Ex: 15"
+                    className="bg-black/40 border-white/15 font-bold tabular-nums"
+                  />
+                  {errors.numParcelas && (
+                    <p className="text-red-400 text-xs mt-1">{errors.numParcelas.message}</p>
                   )}
                 </div>
               )}
             </div>
-          )}
+
+            {/* Simulador Bidirecional Valor Total <-> Valor de Cada Parcela */}
+            {modalidadeDivida !== "SALDO_ABERTO" && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 p-3 rounded-xl bg-black/40 border border-white/10">
+                <div className="space-y-1.5">
+                  <Label className="text-[11px] text-muted-foreground">
+                    Valor de Cada Parcela (R$) ↔ Simula Total
+                  </Label>
+                  <NumericFormat
+                    value={valorParcelaSim || ""}
+                    thousandSeparator="."
+                    decimalSeparator=","
+                    prefix="R$ "
+                    decimalScale={2}
+                    fixedDecimalScale
+                    allowNegative={false}
+                    placeholder="Ex: R$ 1.361,20"
+                    onValueChange={(v) => {
+                      const val = v.floatValue || 0;
+                      lastEditedSimRef.current = "parcela";
+                      setValorParcelaSim(val);
+                      const qtd = Number(numParcelasCount) || 0;
+                      if (qtd >= 2 && val > 0) {
+                        setValue("valor", Math.round(val * qtd * 100) / 100);
+                      }
+                    }}
+                    customInput={Input}
+                    className="bg-black/50 border-white/15 font-bold tabular-nums"
+                  />
+                </div>
+                <div className="flex flex-col justify-end">
+                  <div className="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-[11px] text-emerald-200 tabular-nums">
+                    {Number(numParcelasCount) >= 2 && watchValor > 0 ? (
+                      <>
+                        <strong>{numParcelasCount}x</strong> de{" "}
+                        <strong>
+                          R$ {(watchValor / Number(numParcelasCount)).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </strong>{" "}
+                        · Total:{" "}
+                        <strong>
+                          R$ {watchValor.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </strong>
+                      </>
+                    ) : (
+                      <span>Informe o Total ou o Valor da Parcela e a quantidade</span>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {modalidadeDivida !== "SALDO_ABERTO" && showPreview && manualParcelas.length > 0 && (
+              <div className="mt-2 space-y-2">
+                <Label className="text-xs text-purple-400 uppercase tracking-widest font-bold">Resumo das Parcelas</Label>
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 max-h-40 overflow-y-auto pr-1">
+                  {manualParcelas.map((p) => (
+                    <div key={p.id} className="p-2 rounded border border-purple-500/15 bg-black/30 text-[10px]">
+                      <div className="flex justify-between items-center mb-1">
+                        <span className="text-muted-foreground">{p.id}ª</span>
+                        <span className="text-purple-300 font-semibold tabular-nums">
+                          R$ {p.valor.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                        </span>
+                      </div>
+                      <div className="text-muted-foreground flex items-center gap-1">
+                        <CalendarIcon size={8} />
+                        {format(new Date(p.vencimento + "T12:00:00"), "dd/MM/yy")}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                {somaParcelas !== watchValor && (
+                  <p className="text-[10px] text-orange-400 italic">
+                    * Ajuste de centavos aplicado na última parcela. Total: R$ {somaParcelas.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       )}
 
-      {/* Observation */}
+      {/* Observações Recolhível */}
       <div className="space-y-2">
-        <Label htmlFor="observacao">Observações (Opcional)</Label>
-        <Input
-          id="observacao"
-          placeholder="Ex: Notas adicionais sobre o lançamento..."
-          className="bg-transparent border-border/50"
-          {...register("observacao")}
-        />
+        <button
+          type="button"
+          onClick={() => setObsOpen((o) => !o)}
+          className="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-white/[0.03] border border-white/10 text-xs font-medium text-muted-foreground hover:text-foreground hover:border-white/20 transition-colors"
+        >
+          <span>Observações (Opcional)</span>
+          <ChevronDown size={14} className={`transition-transform ${obsOpen ? "rotate-180" : ""}`} />
+        </button>
+        {obsOpen && (
+          <Input
+            id="observacao"
+            placeholder="Ex: Notas adicionais sobre o lançamento..."
+            className="bg-black/40 border-border/50"
+            {...register("observacao")}
+          />
+        )}
       </div>
+
+      {/* Checkbox Atualizar Checkpoint Onde eu parei */}
+      {!initialData?.id && contaOrigemSelecionada && (
+        <label className="flex items-center gap-2.5 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 cursor-pointer text-xs text-emerald-200">
+          <Checkbox
+            checked={marcarCheckpoint}
+            onCheckedChange={(checked) => setMarcarCheckpoint(Boolean(checked))}
+          />
+          <span>
+            <strong>📍 Atualizar ponto &ldquo;Onde eu parei&rdquo;</strong> de{" "}
+            <strong>{contaSelecionadaObj?.nome || "esta conta"}</strong> com este lançamento
+          </span>
+        </label>
+      )}
 
       {/* Footer Buttons */}
       <div className="flex items-center justify-end gap-3 pt-4 border-t border-border/40">
@@ -1058,7 +1370,7 @@ export function TransacaoForm({ onSuccess, initialData }: { onSuccess: () => voi
              onClick={() => { closeAfterSaveRef.current = false; }}
            >
               <Save className="h-4 w-4 mr-1.5" />
-              {isSaving && !closeAfterSaveRef.current ? "Salvando..." : "Salvar"}
+              {isSaving && !closeAfterSaveRef.current ? "Salvando..." : "Salvar e Próximo"}
            </Button>
          )}
          <Button 

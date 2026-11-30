@@ -144,7 +144,8 @@ export function LancamentosContainer() {
       <TransacaoFormDialog 
         open={isFormOpen} 
         onOpenChange={handleOpenChange} 
-        initialData={editingTransacao} 
+        initialData={editingTransacao}
+        defaultContaId={filters.contaId}
       />
     </div>
   );
