@@ -6,6 +6,12 @@ export interface OrcamentoResponse {
   ano: number;
 }
 
+export interface ItemCompromissoOrcamento {
+  nome: string;
+  origem: "FIXA" | "DIVIDA" | "PARCELADO" | "VARIAVEL" | string;
+  valor: number;
+}
+
 export interface OrcamentoResumoResponse {
   orcamentoId: number;
   categoriaId: number;
@@ -13,6 +19,8 @@ export interface OrcamentoResumoResponse {
   categoriaCor: string;
   limite: number;
   gasto: number;
+  gastoFixo: number;
+  gastoVariavel: number;
   restante: number;
   percentual: number;
   subcategorias?: {
@@ -21,6 +29,7 @@ export interface OrcamentoResumoResponse {
     cor: string;
     gasto: number;
   }[];
+  itensFixos?: ItemCompromissoOrcamento[];
 }
 
 export interface OrcamentoRequest {
@@ -34,9 +43,13 @@ export interface OrcamentoSugestaoResponse {
   categoriaId: number;
   categoriaNome: string;
   categoriaCor: string;
+  pisoFixoMes: number;
+  mediaVariavelHistorica: number;
   mediaHistorica: number;
   limiteAtual: number | null;
   limiteSugerido: number;
+  itensFixos?: ItemCompromissoOrcamento[];
+  itensVariaveis?: ItemCompromissoOrcamento[];
 }
 
 export interface OrcamentoItemLoteRequest {
