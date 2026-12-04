@@ -21,6 +21,7 @@ import {
   LineChart,
   FileBarChart,
   Search,
+  TrendingUp,
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { CommandPalette } from "./CommandPalette";
@@ -46,6 +47,7 @@ const navGroups = [
   {
     label: "Patrimônio",
     items: [
+      { name: "Investimentos", href: "/investimentos", icon: TrendingUp },
       { name: "Bancos & Saldos", href: "/bancos", icon: Wallet },
       { name: "Orçamentos", href: "/orcamentos", icon: Target },
       { name: "Categorias", href: "/categorias", icon: Tags },
