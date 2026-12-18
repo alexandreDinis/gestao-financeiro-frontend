@@ -18,6 +18,7 @@ import { ptBR } from "date-fns/locale";
 import { toast } from "sonner";
 import { api } from "@/lib/axios";
 import { AppLayout } from "@/components/layout/AppLayout";
+import { CarteiraAtivosPanel } from "@/features/investimentos/components/CarteiraAtivosPanel";
 import { usePrivacy } from "@/hooks/use-privacy";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -439,6 +440,9 @@ export default function InvestimentosPage() {
             )}
           </div>
         </div>
+
+        {/* Investimentos v2: Metas 74k/600k, Alocação, Posições por Ativo e Proventos */}
+        <CarteiraAtivosPanel contasInvestimento={contasInvestimento} />
 
         {/* 4 KPIs */}
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
