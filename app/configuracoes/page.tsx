@@ -11,6 +11,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { ConexoesPluggyPanel } from "@/features/conexoes/components/ConexoesPluggyPanel";
+import { IaConfigEPontePanel } from "@/features/ia/components/IaConfigEPontePanel";
 import { api } from "@/lib/axios";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { useAuth } from "@/hooks/use-auth";
@@ -258,39 +259,8 @@ export default function ConfiguracoesPage() {
         {/* ABA 2: CONEXÕES MEU PLUGGY (FASE 2 ATIVA) */}
         {activeTab === "conexoes" && <ConexoesPluggyPanel />}
 
-        {/* ABA 3: IA PLUGÁVEL & PONTE SETE (FASE 4) */}
-        {activeTab === "ia" && (
-          <div className="glass-panel rounded-2xl p-6 border border-border/50 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div>
-                <h2 className="text-lg font-semibold">IA Plugável (Muse Padrão) & Ponte Segura do Sete</h2>
-                <p className="text-xs text-muted-foreground mt-1">
-                  Arquitetura preparada para Fase 4: Muse como padrão, plugável para Claude/Gemini/OpenAI e
-                  Ponte MCP/Tailscale revogável para o Sete sem acesso ao banco.
-                </p>
-              </div>
-              <span className="text-xs px-3 py-1 rounded-full bg-violet-500/15 text-violet-300 border border-violet-500/30 w-fit">
-                Planejado na Fase 4
-              </span>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs text-muted-foreground">
-              <div className="rounded-xl bg-white/[0.03] border border-white/10 p-4 space-y-1.5">
-                <div className="text-sm font-semibold text-foreground">Painel Consultor IA</div>
-                <p>
-                  Envia somente agregados matemáticos (Termômetro 50/30/20, Orçamento 2 Camadas e Carteira),
-                  com botão para inspecionar o JSON exato enviado.
-                </p>
-              </div>
-              <div className="rounded-xl bg-white/[0.03] border border-white/10 p-4 space-y-1.5">
-                <div className="text-sm font-semibold text-foreground">Ponte Segura do Sete (MCP + Tailscale)</div>
-                <p>
-                  Token revogável com <code>ROLE_ASSISTANT_LIMITED</code>: permite disparar sync, sugerir categorias
-                  e montar lotes para sua aprovação — bloqueando 403 qualquer escrita financeira.
-                </p>
-              </div>
-            </div>
-          </div>
-        )}
+        {/* ABA 3: IA PLUGÁVEL & PONTE SETE (FASE 4 ATIVA) */}
+        {activeTab === "ia" && <IaConfigEPontePanel />}
       </div>
 
       {/* Modal Nova Regra */}

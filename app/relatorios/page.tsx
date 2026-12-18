@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { AppLayout } from "@/components/layout/AppLayout";
+import { ConsultorIaPanel } from "@/features/ia/components/ConsultorIaPanel";
 import { Skeleton } from "@/components/ui/skeleton";
 import { usePrivacy } from "@/hooks/use-privacy";
 import { useRelatorioGastos } from "@/hooks/use-relatorio-gastos";
@@ -606,6 +607,9 @@ export default function RelatoriosPage() {
             </div>
           )}
         </section>
+
+        {/* Consultor IA Plugável (Somente Agregados Sanitizados) */}
+        <ConsultorIaPanel contexto="RELATORIOS" />
       </div>
     </AppLayout>
   );

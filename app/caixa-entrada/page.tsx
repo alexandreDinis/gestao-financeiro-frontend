@@ -527,6 +527,11 @@ export default function CaixaEntradaPage() {
                       <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white/5 border border-white/10 text-muted-foreground">
                         {item.provedor}
                       </span>
+                      {item.origemSugestao === "ASSISTENTE_SETE" && (
+                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/30">
+                          Sugestão do Sete
+                        </span>
+                      )}
                       {item.parcelaAtual && item.totalParcelas && (
                         <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-violet-500/15 text-violet-300 border border-violet-500/30">
                           Parcela {item.parcelaAtual}/{item.totalParcelas}
