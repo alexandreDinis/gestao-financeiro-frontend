@@ -19,6 +19,7 @@ import { toast } from "sonner";
 import { api } from "@/lib/axios";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { CarteiraAtivosPanel } from "@/features/investimentos/components/CarteiraAtivosPanel";
+import { ConsultorIaPanel } from "@/features/ia/components/ConsultorIaPanel";
 import { usePrivacy } from "@/hooks/use-privacy";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -443,6 +444,9 @@ export default function InvestimentosPage() {
 
         {/* Investimentos v2: Metas 74k/600k, Alocação, Posições por Ativo e Proventos */}
         <CarteiraAtivosPanel contasInvestimento={contasInvestimento} />
+
+        {/* Consultor IA (Agregados de Patrimônio e Metas) */}
+        <ConsultorIaPanel contexto="INVESTIMENTOS" />
 
         {/* 4 KPIs */}
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
