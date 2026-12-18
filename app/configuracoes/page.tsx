@@ -7,10 +7,10 @@ import {
   Link2,
   Plus,
   Settings,
-  ShieldCheck,
   Sparkles,
   Trash2,
 } from "lucide-react";
+import { ConexoesPluggyPanel } from "@/features/conexoes/components/ConexoesPluggyPanel";
 import { api } from "@/lib/axios";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { useAuth } from "@/hooks/use-auth";
@@ -255,56 +255,8 @@ export default function ConfiguracoesPage() {
           </div>
         )}
 
-        {/* ABA 2: CONEXÕES MEU PLUGGY (GUIA PARA LEIGOS — FASE 2) */}
-        {activeTab === "conexoes" && (
-          <div className="glass-panel rounded-2xl p-6 border border-border/50 space-y-5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <h2 className="text-lg font-semibold">
-                  Guia para Leigos — Como conectar seus bancos via Meu Pluggy
-                </h2>
-                <p className="text-xs text-muted-foreground mt-1">
-                  Somente leitura · Gratuito para uso pessoal · Sua senha bancária nunca passa por este sistema.
-                </p>
-              </div>
-              <span className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1 rounded-full bg-sky-500/10 text-sky-300 border border-sky-500/25 w-fit">
-                <ShieldCheck className="h-3.5 w-3.5" />
-                Conector automático chega na Fase 2
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="rounded-xl bg-white/[0.03] border border-white/10 p-4 space-y-1.5">
-                <div className="font-semibold text-sm">1. Crie sua conta gratuita no Meu Pluggy</div>
-                <p className="text-xs text-muted-foreground">
-                  Acesse <strong>meu.pluggy.ai</strong> e autorize Nubank, Mercado Pago e corretoras direto no
-                  fluxo oficial do Open Finance do seu banco.
-                </p>
-              </div>
-              <div className="rounded-xl bg-white/[0.03] border border-white/10 p-4 space-y-1.5">
-                <div className="font-semibold text-sm">2. Coloque as chaves no cofre local (.env)</div>
-                <p className="text-xs text-muted-foreground">
-                  Copie <code>PLUGGY_CLIENT_ID</code> e <code>PLUGGY_CLIENT_SECRET</code> no arquivo{" "}
-                  <code>.env</code> do backend Docker — nunca na tela e nunca no Git.
-                </p>
-              </div>
-              <div className="rounded-xl bg-white/[0.03] border border-white/10 p-4 space-y-1.5">
-                <div className="font-semibold text-sm">3. Defina a Data de Corte inicial</div>
-                <p className="text-xs text-muted-foreground">
-                  Escolha a partir de qual dia o robô deve importar (ex.: início do mês atual) para não
-                  misturar meses que você já fechou manualmente.
-                </p>
-              </div>
-              <div className="rounded-xl bg-white/[0.03] border border-white/10 p-4 space-y-1.5">
-                <div className="font-semibold text-sm">4. Vincule cada conta externa à sua conta</div>
-                <p className="text-xs text-muted-foreground">
-                  Enquanto isso, você já pode importar extratos <strong>OFX/CSV</strong> direto na{" "}
-                  <strong>Caixa de Entrada</strong> usando exatamente o mesmo motor anti-duplicidade!
-                </p>
-              </div>
-            </div>
-          </div>
-        )}
+        {/* ABA 2: CONEXÕES MEU PLUGGY (FASE 2 ATIVA) */}
+        {activeTab === "conexoes" && <ConexoesPluggyPanel />}
 
         {/* ABA 3: IA PLUGÁVEL & PONTE SETE (FASE 4) */}
         {activeTab === "ia" && (

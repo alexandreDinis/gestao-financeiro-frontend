@@ -46,6 +46,10 @@ import {
   useCaixaEntradaResumo,
 } from "@/features/caixa-entrada/hooks/use-caixa-entrada";
 import {
+  useConexoesList,
+  useConexoesMutations,
+} from "@/features/conexoes/hooks/use-conexoes";
+import {
   AcaoStaging,
   AprovarItemPayload,
   ItemImportado,
@@ -123,6 +127,9 @@ export default function CaixaEntradaPage() {
 
   const { importarArquivo, aprovar, aprovarLote, ignorar, reprocessarSugestoes } =
     useCaixaEntradaMutations();
+  const { data: conexoes = [] } = useConexoesList();
+  const { sincronizar: sincronizarConexao } = useConexoesMutations();
+  const conexoesAtivas = conexoes.filter((c) => c.status === "ATIVA");
 
   const { data: contas = [] } = useQuery<Conta[]>({
     queryKey: ["contas", tenantId],
@@ -312,6 +319,23 @@ export default function CaixaEntradaPage() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            {conexoesAtivas.length > 0 && (
+              <Button
+                variant="outline"
+                disabled={sincronizarConexao.isPending}
+                onClick={async () => {
+                  for (const c of conexoesAtivas) {
+                    await sincronizarConexao.mutateAsync({ id: c.id });
+                  }
+                }}
+                className="border-white/15 bg-white/5 hover:bg-white/10"
+              >
+                <RefreshCw
+                  className={cn("h-4 w-4 mr-2", sincronizarConexao.isPending && "animate-spin")}
+                />
+                Sincronizar Bancos ({conexoesAtivas.length})
+              </Button>
+            )}
             {statusFilter === "PENDENTE" && (resumo?.pendentes ?? 0) > 0 && (
               <Button
                 variant="outline"
