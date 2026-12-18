@@ -5,8 +5,10 @@ import { useQuery } from "@tanstack/react-query";
 import {
   Check,
   CheckCheck,
+  CreditCard,
   FileUp,
   Inbox,
+  Landmark,
   Link2,
   RefreshCw,
   Search,
@@ -106,8 +108,17 @@ export default function CaixaEntradaPage() {
 
   const [statusFilter, setStatusFilter] = useState<StatusItemImportado>("PENDENTE");
   const [acaoFilter, setAcaoFilter] = useState<string>("ALL");
+  const [origemFilter, setOrigemFilter] = useState<string>("ALL"); // ALL | ALL_CONTAS | ALL_CARTOES | CONTA:<id> | CARTAO:<id>
+  const [direcaoFilter, setDirecaoFilter] = useState<"ALL" | "DEBITO" | "CREDITO">("ALL");
   const [busca, setBusca] = useState("");
   const [drafts, setDrafts] = useState<Record<number, RowDraft>>({});
+
+  const filtroContaId = origemFilter.startsWith("CONTA:")
+    ? Number(origemFilter.replace("CONTA:", ""))
+    : undefined;
+  const filtroCartaoId = origemFilter.startsWith("CARTAO:")
+    ? Number(origemFilter.replace("CARTAO:", ""))
+    : undefined;
 
   // Modal de Upload OFX/CSV
   const [uploadOpen, setUploadOpen] = useState(false);
@@ -122,6 +133,8 @@ export default function CaixaEntradaPage() {
   const { data: listData, isLoading } = useCaixaEntradaList({
     status: statusFilter,
     acao: acaoFilter === "ALL" ? undefined : (acaoFilter as AcaoStaging),
+    contaId: filtroContaId,
+    cartaoId: filtroCartaoId,
     busca: busca.trim() || undefined,
   });
 
@@ -201,7 +214,20 @@ export default function CaixaEntradaPage() {
     enabled: !!user,
   });
 
-  const items = listData?.items ?? [];
+  const rawItems = listData?.items ?? [];
+
+  const items = useMemo(() => {
+    return rawItems.filter((item) => {
+      if (origemFilter === "ALL_CONTAS" && !item.contaOrigemId) return false;
+      if (origemFilter === "ALL_CARTOES" && !item.cartaoOrigemId) return false;
+      if (direcaoFilter === "DEBITO" && item.valorOriginal >= 0) return false;
+      if (direcaoFilter === "CREDITO" && item.valorOriginal < 0) return false;
+      return true;
+    });
+  }, [rawItems, origemFilter, direcaoFilter]);
+
+  const hasExtraFilters =
+    origemFilter !== "ALL" || direcaoFilter !== "ALL" || acaoFilter !== "ALL" || busca.trim() !== "";
 
   // Inicializa drafts a partir das sugestões vindas do backend
   useEffect(() => {
@@ -459,12 +485,134 @@ export default function CaixaEntradaPage() {
                 <SelectItem value="CONCILIAR_RECORRENCIA">Contas Fixas</SelectItem>
               </SelectContent>
             </Select>
+
+            <Select
+              value={direcaoFilter}
+              onValueChange={(v) => setDirecaoFilter((v as "ALL" | "DEBITO" | "CREDITO") ?? "ALL")}
+            >
+              <SelectTrigger className="w-[185px] bg-black/40 border-white/10">
+                <SelectValue>
+                  {direcaoFilter === "ALL"
+                    ? "Débito e Crédito"
+                    : direcaoFilter === "DEBITO"
+                      ? "Somente Saídas (Débito)"
+                      : "Somente Entradas (Crédito)"}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">Débito e Crédito</SelectItem>
+                <SelectItem value="DEBITO">Somente Saídas (Débito)</SelectItem>
+                <SelectItem value="CREDITO">Somente Entradas (Crédito)</SelectItem>
+              </SelectContent>
+            </Select>
+
+            {hasExtraFilters && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setOrigemFilter("ALL");
+                  setDirecaoFilter("ALL");
+                  setAcaoFilter("ALL");
+                  setBusca("");
+                }}
+                className="text-xs text-muted-foreground hover:text-white"
+              >
+                <X className="h-3.5 w-3.5 mr-1" />
+                Limpar filtros
+              </Button>
+            )}
           </div>
 
           <span className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/25 w-fit">
             <ShieldCheck className="h-3.5 w-3.5" />
             Idempotência anti-duplicidade ativa
           </span>
+        </div>
+
+        {/* Chips rápidos por Cartão / Conta (para finalizar 1 cartão ou conta por vez) */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setOrigemFilter("ALL")}
+            className={cn(
+              "px-3 py-1.5 rounded-full text-xs font-medium border transition-colors",
+              origemFilter === "ALL"
+                ? "bg-primary text-primary-foreground border-primary"
+                : "bg-black/40 text-muted-foreground border-white/10 hover:border-white/25 hover:text-white"
+            )}
+          >
+            Todos ({items.length})
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setOrigemFilter("ALL_CARTOES")}
+            className={cn(
+              "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition-colors",
+              origemFilter === "ALL_CARTOES"
+                ? "bg-primary text-primary-foreground border-primary"
+                : "bg-black/40 text-muted-foreground border-white/10 hover:border-white/25 hover:text-white"
+            )}
+          >
+            <CreditCard className="h-3.5 w-3.5" />
+            Todos os Cartões
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setOrigemFilter("ALL_CONTAS")}
+            className={cn(
+              "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition-colors",
+              origemFilter === "ALL_CONTAS"
+                ? "bg-primary text-primary-foreground border-primary"
+                : "bg-black/40 text-muted-foreground border-white/10 hover:border-white/25 hover:text-white"
+            )}
+          >
+            <Landmark className="h-3.5 w-3.5" />
+            Contas (Débito / Pix)
+          </button>
+
+          {cartoes.map((c) => {
+            const key = `CARTAO:${c.id}`;
+            const label = c.conta?.nome || c.nomeCartao || c.bandeira || `Cartão #${c.id}`;
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setOrigemFilter(key)}
+                className={cn(
+                  "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition-colors",
+                  origemFilter === key
+                    ? "bg-sky-500/20 text-sky-300 border-sky-400/50"
+                    : "bg-black/40 text-muted-foreground border-white/10 hover:border-white/25 hover:text-white"
+                )}
+              >
+                <CreditCard className="h-3.5 w-3.5" />
+                {label}
+              </button>
+            );
+          })}
+
+          {contas.map((c) => {
+            const key = `CONTA:${c.id}`;
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setOrigemFilter(key)}
+                className={cn(
+                  "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition-colors",
+                  origemFilter === key
+                    ? "bg-emerald-500/20 text-emerald-300 border-emerald-400/50"
+                    : "bg-black/40 text-muted-foreground border-white/10 hover:border-white/25 hover:text-white"
+                )}
+              >
+                <Landmark className="h-3.5 w-3.5" />
+                {c.nome}
+              </button>
+            );
+          })}
         </div>
 
         {/* Lista de Itens */}
