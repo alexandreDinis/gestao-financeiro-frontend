@@ -22,8 +22,10 @@ import {
   FileBarChart,
   Search,
   TrendingUp,
+  Inbox,
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
+import { useCaixaEntradaResumo } from "@/features/caixa-entrada/hooks/use-caixa-entrada";
 import { CommandPalette } from "./CommandPalette";
 
 const navGroups = [
@@ -39,6 +41,7 @@ const navGroups = [
     label: "Operações",
     items: [
       { name: "Transações", href: "/lancamentos", icon: ArrowLeftRight },
+      { name: "Caixa de Entrada", href: "/caixa-entrada", icon: Inbox },
       { name: "Contas a Pagar", href: "/contas", icon: Clock },
       { name: "Cartões", href: "/cartoes", icon: CreditCard },
       { name: "Assinaturas & Fixas", href: "/recorrencias", icon: RefreshCcw },
@@ -62,6 +65,8 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   const [cmdOpen, setCmdOpen] = useState(false);
   const pathname = usePathname();
   const { user, isLoading, logout } = useAuth();
+  const { data: inboxResumo } = useCaixaEntradaResumo();
+  const inboxPendentes = inboxResumo?.pendentes ?? 0;
 
   if (isLoading) {
     return (
@@ -167,8 +172,20 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                           />
                           <span className="truncate">{item.name}</span>
                         </span>
-                        {isActive && (
-                          <span className="w-1.5 h-1.5 rounded-full bg-primary-foreground shrink-0" />
+                        {item.href === "/caixa-entrada" && inboxPendentes > 0 ? (
+                          <span
+                            className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                              isActive
+                                ? "bg-primary-foreground text-primary"
+                                : "bg-primary text-primary-foreground"
+                            }`}
+                          >
+                            {inboxPendentes}
+                          </span>
+                        ) : (
+                          isActive && (
+                            <span className="w-1.5 h-1.5 rounded-full bg-primary-foreground shrink-0" />
+                          )
                         )}
                       </Link>
                     );
