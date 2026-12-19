@@ -89,6 +89,8 @@ interface RowDraft {
   contaDestinoId: string;
   matchId: string;
   lembrarRegra: boolean;
+  modoParcelamento: "PARCELADA" | "UNICA";
+  mesFatura: string;
 }
 
 const ACAO_LABELS: Record<AcaoStaging, string> = {
@@ -241,6 +243,8 @@ export default function CaixaEntradaPage() {
             contaDestinoId: item.contaDestinoSugeridaId ? String(item.contaDestinoSugeridaId) : "",
             matchId: item.matchSugeridoId ? String(item.matchSugeridoId) : "",
             lembrarRegra: false,
+            modoParcelamento: "PARCELADA",
+            mesFatura: "",
           };
         }
       }
@@ -266,6 +270,8 @@ export default function CaixaEntradaPage() {
       contaDestinoId: item.contaDestinoSugeridaId ? String(item.contaDestinoSugeridaId) : "",
       matchId: item.matchSugeridoId ? String(item.matchSugeridoId) : "",
       lembrarRegra: false,
+      modoParcelamento: "PARCELADA",
+      mesFatura: "",
     };
 
   const updateDraft = (itemId: number, patch: Partial<RowDraft>, item: ItemImportado) => {
@@ -304,6 +310,8 @@ export default function CaixaEntradaPage() {
       contaDestinoId: d.contaDestinoId ? Number(d.contaDestinoId) : undefined,
       matchId: resolvedMatchId,
       lembrarRegra: d.lembrarRegra,
+      modoParcelamento: item.cartaoOrigemId && (item.totalParcelas ?? 0) > 1 ? d.modoParcelamento : undefined,
+      mesFatura: d.mesFatura || undefined,
     };
   };
 
@@ -645,9 +653,10 @@ export default function CaixaEntradaPage() {
             {items.map((item) => {
               const draft = getDraft(item);
               const isSaida = item.valorOriginal < 0;
+              const isEstornoCartao = Boolean(item.cartaoOrigemId) && !isSaida;
               const isMatch = draft.acao !== "CATEGORIZAR";
               const categoriasDoTipo = categorias.filter((c) =>
-                isSaida ? c.tipo === "DESPESA" : c.tipo === "RECEITA"
+                isSaida || isEstornoCartao ? c.tipo === "DESPESA" : c.tipo === "RECEITA"
               );
               const categoriasFiltradas = (
                 categoriasDoTipo.length > 0 ? categoriasDoTipo : categorias
@@ -751,11 +760,19 @@ export default function CaixaEntradaPage() {
                             {!item.cartaoOrigemId && (
                               <SelectItem value="CONCILIAR_DIVIDA">Quitar Boleto / Dívida</SelectItem>
                             )}
-                            {item.matchSugeridoTipo === "TRANSACAO" && (
-                              <SelectItem value="CONCILIAR_TRANSACAO">Conciliar Lançamento</SelectItem>
+                            {(item.matchSugeridoTipo === "TRANSACAO" ||
+                              item.matchSugeridoTipo === "PARCELA_CARTAO") && (
+                              <SelectItem value="CONCILIAR_TRANSACAO">
+                                {item.matchSugeridoTipo === "PARCELA_CARTAO"
+                                  ? "Conciliar Compra do Cartão"
+                                  : "Conciliar Lançamento"}
+                              </SelectItem>
                             )}
                             {item.matchSugeridoTipo === "FATURA_CARTAO" && (
                               <SelectItem value="CONCILIAR_FATURA">Conciliar Fatura</SelectItem>
+                            )}
+                            {isEstornoCartao && (
+                              <SelectItem value="IGNORAR">Ignorar (ex.: Pagamento recebido)</SelectItem>
                             )}
                           </SelectContent>
                         </Select>
@@ -764,6 +781,12 @@ export default function CaixaEntradaPage() {
 
                     {item.status === "PENDENTE" ? (
                       <>
+                        {draft.acao === "CATEGORIZAR" && isEstornoCartao && (
+                          <div className="text-[11px] px-2.5 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-emerald-300">
+                            <strong>Estorno / Crédito na fatura:</strong> abate do total a pagar e reduz o gasto na categoria de despesa escolhida (não entra como receita).
+                          </div>
+                        )}
+
                         {draft.acao === "CATEGORIZAR" && (
                           <Select
                             value={draft.categoriaId || null}
@@ -791,6 +814,56 @@ export default function CaixaEntradaPage() {
                             </SelectContent>
                           </Select>
                         )}
+
+                        {draft.acao === "CATEGORIZAR" &&
+                          item.cartaoOrigemId &&
+                          (item.totalParcelas ?? 0) > 1 &&
+                          item.parcelaAtual && (
+                            <div className="space-y-1.5 rounded-lg border border-amber-500/25 bg-amber-500/5 p-2">
+                              <Select
+                                value={draft.modoParcelamento}
+                                onValueChange={(v) =>
+                                  updateDraft(
+                                    item.id,
+                                    { modoParcelamento: (v as "PARCELADA" | "UNICA") ?? "PARCELADA" },
+                                    item
+                                  )
+                                }
+                              >
+                                <SelectTrigger className="h-8 w-full text-xs bg-black/40 border-white/15">
+                                  <SelectValue>
+                                    {draft.modoParcelamento === "PARCELADA"
+                                      ? `Registrar parcelas ${item.parcelaAtual}/${item.totalParcelas} até ${item.totalParcelas}/${item.totalParcelas}`
+                                      : "Registrar só esta parcela (1x)"}
+                                  </SelectValue>
+                                </SelectTrigger>
+                                <SelectContent className="glass-panel border-border/50 z-[100]">
+                                  <SelectItem value="PARCELADA">
+                                    {`Registrar parcelas ${item.parcelaAtual}/${item.totalParcelas} até ${item.totalParcelas}/${item.totalParcelas}`}
+                                  </SelectItem>
+                                  <SelectItem value="UNICA">Registrar só esta parcela (1x)</SelectItem>
+                                </SelectContent>
+                              </Select>
+                              {draft.modoParcelamento === "PARCELADA" && (
+                                <div className="flex items-center gap-2 text-[11px] text-amber-200/90">
+                                  <span className="shrink-0">Esta parcela vence na fatura de:</span>
+                                  <Input
+                                    type="month"
+                                    value={draft.mesFatura}
+                                    onChange={(e) =>
+                                      updateDraft(item.id, { mesFatura: e.target.value }, item)
+                                    }
+                                    className="h-7 text-xs bg-black/40 border-white/15 w-[150px]"
+                                  />
+                                  <span className="text-amber-200/60">(vazio = automático)</span>
+                                </div>
+                              )}
+                              <div className="text-[11px] text-amber-200/70">
+                                {item.totalParcelas! - item.parcelaAtual + 1} parcela(s) de{" "}
+                                {formatMoney(item.valorOriginal)} entram nas faturas futuras.
+                              </div>
+                            </div>
+                          )}
 
                         {draft.acao === "TRANSFERENCIA" && (
                           <div className="space-y-1.5">
