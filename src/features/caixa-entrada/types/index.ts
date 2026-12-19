@@ -74,6 +74,8 @@ export interface AprovarItemPayload {
   parcelas?: number;
   lembrarRegra?: boolean;
   padraoRegraCustom?: string;
+  modoParcelamento?: "PARCELADA" | "UNICA";
+  mesFatura?: string;
 }
 
 export interface AprovarLotePayload {
