@@ -231,27 +231,27 @@ export function TermometroRendaPanel({
                 Termômetro sobre o que Entrou no Mês
               </h2>
               {hasBase && extrapolated.length > 0 && (
-                <span className="inline-flex items-center gap-1 rounded-full border border-red-500/30 bg-red-500/10 px-2 py-0.5 text-[10.5px] font-bold text-red-400">
-                  <Flame className="h-3 w-3" />
+                <span className="inline-flex items-center gap-1 rounded-full border border-red-500/35 bg-red-500/15 px-2.5 py-0.5 text-xs font-bold text-red-300">
+                  <Flame className="h-3.5 w-3.5" />
                   {extrapolated.length}{" "}
                   {extrapolated.length === 1 ? "extrapolando" : "extrapolando"}
                 </span>
               )}
             </div>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Percentual de cada categoria sobre sua entrada de caixa, comparado às faixas recomendadas por especialistas (Regra 50/30/20).
+            <p className="text-sm text-muted-foreground mt-0.5">
+              Quanto cada categoria consumiu do que entrou no mês, comparado ao teto recomendado (Regra 50/30/20).
             </p>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           {/* Seletor de Base (Entradas do Mês vs Média Mensal) */}
-          <div className="inline-flex rounded-xl border border-border/50 bg-black/50 p-1 text-xs">
+          <div className="inline-flex rounded-xl border border-border/50 bg-black/50 p-1 text-sm">
             <button
               type="button"
               onClick={() => setBaseMode("mes")}
               className={cn(
-                "rounded-lg px-2.5 py-1.5 font-semibold transition-all whitespace-nowrap",
+                "rounded-lg px-3 py-1.5 font-semibold transition-all whitespace-nowrap",
                 baseMode === "mes"
                   ? "bg-primary text-primary-foreground"
                   : "text-muted-foreground hover:text-foreground"
@@ -263,7 +263,7 @@ export function TermometroRendaPanel({
               type="button"
               onClick={() => setBaseMode("media")}
               className={cn(
-                "rounded-lg px-2.5 py-1.5 font-semibold transition-all whitespace-nowrap",
+                "rounded-lg px-3 py-1.5 font-semibold transition-all whitespace-nowrap",
                 baseMode === "media"
                   ? "bg-primary text-primary-foreground"
                   : "text-muted-foreground hover:text-foreground"
@@ -325,13 +325,14 @@ export function TermometroRendaPanel({
                 <div className="rounded-xl border border-border/50 bg-white/[0.025] p-4 flex flex-col justify-between">
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                      <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                         {baseMode === "mes"
                           ? "Comprometimento sobre Entradas do Mês"
                           : "Comprometimento sobre Média Mensal"}
                       </p>
-                      <p className="text-xs text-muted-foreground mt-0.5 tabular-nums">
-                        {formatMoney(totalSaidas)} gastos de {formatMoney(baseRenda)} de base
+                      <p className="text-sm text-foreground/85 mt-1 tabular-nums">
+                        <strong>{formatMoney(totalSaidas)}</strong> gastos de{" "}
+                        <strong>{formatMoney(baseRenda)}</strong>
                       </p>
                     </div>
                     <span
@@ -367,9 +368,9 @@ export function TermometroRendaPanel({
                         title="Teto saudável: 80% (20% para investir/reserva)"
                       />
                     </div>
-                    <div className="flex items-center justify-between text-[11px] text-muted-foreground mt-1.5">
+                    <div className="flex items-center justify-between text-xs text-muted-foreground mt-2">
                       <span>0% · Ideal até 70%</span>
-                      <span className="font-semibold text-foreground/80">
+                      <span className="font-semibold text-foreground">
                         80% · Teto Especialistas
                       </span>
                       <span>100%</span>
@@ -386,15 +387,15 @@ export function TermometroRendaPanel({
                       : "border-emerald-500/30 bg-emerald-500/[0.08]"
                   )}
                 >
-                  <div className="flex items-center gap-2 text-xs font-extrabold">
+                  <div className="flex items-center gap-2 text-sm font-extrabold">
                     {extrapolated.length > 0 ? (
                       <>
                         <AlertTriangle className="h-4 w-4 text-red-400 shrink-0" />
                         <span className="text-red-300">
                           {extrapolated.length}{" "}
                           {extrapolated.length === 1
-                            ? "categoria extrapolando o teto"
-                            : "categorias extrapolando o teto"}
+                            ? "categoria acima do teto"
+                            : "categorias acima do teto"}
                         </span>
                       </>
                     ) : (
@@ -408,7 +409,7 @@ export function TermometroRendaPanel({
                   </div>
 
                   {extrapolated.length > 0 ? (
-                    <div className="space-y-1 text-xs text-red-200/90 max-h-24 overflow-y-auto pr-1">
+                    <div className="space-y-1.5 text-sm text-red-100/95 max-h-28 overflow-y-auto pr-1">
                       {extrapolated.map((item) => (
                         <button
                           key={item.key}
@@ -416,14 +417,14 @@ export function TermometroRendaPanel({
                           onClick={() => onSelectCategoria?.(item.cat)}
                           className="block w-full text-left hover:underline"
                         >
-                          • <strong>{item.cat.nome}</strong>: {item.pctRenda.toFixed(1)}% da
-                          renda (teto {item.teto}% ·{" "}
-                          <strong>+{formatMoney(item.excessoReais)}</strong>)
+                          • <strong>{item.cat.nome}</strong>: {item.pctRenda.toFixed(1)}%{" "}
+                          <span className="text-red-200/80">(teto {item.teto}%)</span> ·{" "}
+                          <strong>+{formatMoney(item.excessoReais)}</strong>
                         </button>
                       ))}
                     </div>
                   ) : (
-                    <p className="text-xs text-emerald-200/85">
+                    <p className="text-sm text-emerald-100/90">
                       Nenhum gasto ultrapassou o limite recomendado para a base de{" "}
                       <strong>{formatMoney(baseRenda)}</strong>.
                     </p>
@@ -434,23 +435,23 @@ export function TermometroRendaPanel({
               {/* Lista de Termômetros por Categoria */}
               <div className="p-5 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                    Diagnóstico por Categoria (% sobre o que entrou · linha branca = teto especialista · clique para abrir detalhes)
+                  <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                    Por Categoria · linha branca = teto ideal · clique no nome para ver os lançamentos
                   </span>
                   {hasCustomTetos && (
                     <Button
                       variant="outline"
                       size="sm"
                       onClick={resetTetos}
-                      className="h-7 px-2.5 text-[11px] border-border/50 bg-white/5 gap-1.5"
+                      className="h-8 px-3 text-xs border-border/50 bg-white/5 gap-1.5"
                     >
-                      <RotateCcw className="h-3 w-3" />
+                      <RotateCcw className="h-3.5 w-3.5" />
                       Restaurar padrão especialistas
                     </Button>
                   )}
                 </div>
 
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
                   {enrichedCats.map((item) => {
                     const scaleMax = Math.max(item.teto * 1.45, item.pctRenda * 1.08, 30);
                     const barW = Math.min(100, (item.pctRenda / scaleMax) * 100);
@@ -474,15 +475,16 @@ export function TermometroRendaPanel({
                       <div
                         key={item.key}
                         className={cn(
-                          "rounded-xl border p-3.5 transition-all",
+                          "rounded-xl border p-4 transition-all",
                           item.status === "over"
-                            ? "border-red-500/35 bg-red-500/[0.04]"
+                            ? "border-red-500/35 bg-red-500/[0.05]"
                             : item.status === "warn"
-                            ? "border-amber-500/30 bg-amber-500/[0.03]"
-                            : "border-border/45 bg-white/[0.02]"
+                            ? "border-amber-500/30 bg-amber-500/[0.04]"
+                            : "border-border/50 bg-white/[0.025]"
                         )}
                       >
-                        <div className="flex items-start justify-between gap-3 mb-2.5">
+                        {/* Linha 1: Categoria + Valor gasto e % da renda */}
+                        <div className="flex items-start justify-between gap-3 mb-3">
                           <button
                             type="button"
                             onClick={() => onSelectCategoria?.(item.cat)}
@@ -490,32 +492,32 @@ export function TermometroRendaPanel({
                           >
                             <div className="flex items-center gap-2 flex-wrap">
                               <span
-                                className="h-2.5 w-2.5 rounded-full shrink-0"
+                                className="h-3 w-3 rounded-full shrink-0"
                                 style={{
                                   backgroundColor: item.cat.cor || "#94a3b8",
                                 }}
                               />
-                              <span className="text-sm font-bold text-foreground group-hover:underline truncate">
+                              <span className="text-base font-bold text-foreground group-hover:underline truncate">
                                 {item.cat.nome}
                               </span>
-                              <span className="rounded-full bg-white/[0.06] px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
+                            </div>
+                            <div className="mt-1 flex items-center gap-2 flex-wrap">
+                              <span className="rounded-full bg-white/[0.07] px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
                                 {item.pilar}
                               </span>
-                            </div>
-                            <div className="mt-1">
                               {item.status === "over" ? (
-                                <span className="inline-flex items-center gap-1 rounded-full border border-red-500/30 bg-red-500/10 px-2 py-0.5 text-[10px] font-bold text-red-400">
-                                  <Flame className="h-2.5 w-2.5" />
-                                  Extrapolou +{item.diffPP.toFixed(1)} p.p.
+                                <span className="inline-flex items-center gap-1 rounded-full border border-red-500/35 bg-red-500/15 px-2.5 py-0.5 text-xs font-bold text-red-300">
+                                  <Flame className="h-3 w-3" />
+                                  +{item.diffPP.toFixed(1)} p.p. acima
                                 </span>
                               ) : item.status === "warn" ? (
-                                <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold text-amber-300">
-                                  <Zap className="h-2.5 w-2.5" />
+                                <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/35 bg-amber-500/15 px-2.5 py-0.5 text-xs font-bold text-amber-300">
+                                  <Zap className="h-3 w-3" />
                                   No limite
                                 </span>
                               ) : (
-                                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-400">
-                                  <CheckCircle2 className="h-2.5 w-2.5" />
+                                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2.5 py-0.5 text-xs font-bold text-emerald-300">
+                                  <CheckCircle2 className="h-3 w-3" />
                                   Saudável
                                 </span>
                               )}
@@ -523,21 +525,17 @@ export function TermometroRendaPanel({
                           </button>
 
                           <div className="text-right shrink-0 tabular-nums">
-                            <div className={cn("text-base font-black", pctTextColor)}>
-                              {item.pctRenda.toFixed(1)}%
-                              <span className="text-[10.5px] font-semibold text-muted-foreground ml-1">
-                                da renda
-                              </span>
+                            <div className="text-lg font-extrabold text-foreground">
+                              {formatMoney(item.cat.totalCategoria)}
                             </div>
-                            <div className="text-[11px] text-muted-foreground">
-                              {formatMoney(item.cat.totalCategoria)} ·{" "}
-                              {item.cat.percentual.toFixed(0)}% dos gastos
+                            <div className={cn("text-sm font-bold", pctTextColor)}>
+                              {item.pctRenda.toFixed(1)}% da renda
                             </div>
                           </div>
                         </div>
 
-                        {/* Barra Termômetro com Marcador do Teto */}
-                        <div className="relative h-2 w-full rounded-full bg-white/[0.07] mb-2.5">
+                        {/* Linha 2: Barra Termômetro com Marcador do Teto */}
+                        <div className="relative h-2.5 w-full rounded-full bg-white/[0.08] mb-3">
                           <div
                             className={cn(
                               "h-full rounded-full transition-all duration-300",
@@ -546,15 +544,27 @@ export function TermometroRendaPanel({
                             style={{ width: `${barW}%` }}
                           />
                           <div
-                            className="absolute -top-1 -bottom-1 w-0.5 bg-white rounded-full shadow-[0_0_6px_rgba(255,255,255,0.8)]"
+                            className="absolute -top-1 -bottom-1 w-0.5 bg-white rounded-full shadow-[0_0_6px_rgba(255,255,255,0.85)]"
                             style={{ left: `${pinPos}%` }}
                             title={`Teto especialista: ${item.teto}% (${formatMoney(item.tetoReais)})`}
                           />
                         </div>
 
-                        {/* Rodapé com edição de teto */}
-                        <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground flex-wrap">
-                          <label className="inline-flex items-center gap-1.5">
+                        {/* Linha 3: Status direto + edição do teto */}
+                        <div className="flex items-center justify-between gap-2 text-sm text-muted-foreground flex-wrap">
+                          <span className="tabular-nums font-semibold">
+                            {item.status === "over" ? (
+                              <span className="text-red-300">
+                                Passou {formatMoney(item.excessoReais)} do teto
+                              </span>
+                            ) : (
+                              <span className="text-emerald-300">
+                                Folga de {formatMoney(item.folgaReais)}
+                              </span>
+                            )}
+                          </span>
+
+                          <label className="inline-flex items-center gap-1.5 text-xs">
                             <span>Teto:</span>
                             <input
                               type="number"
@@ -564,24 +574,12 @@ export function TermometroRendaPanel({
                               onChange={(e) =>
                                 updateTeto(item.key, Number(e.target.value))
                               }
-                              className="w-12 rounded-md border border-border/60 bg-black/50 px-1.5 py-0.5 text-center text-[11px] font-bold text-foreground outline-none focus:border-white/40"
+                              className="w-14 rounded-md border border-border/60 bg-black/50 px-1.5 py-1 text-center text-xs font-bold text-foreground outline-none focus:border-white/40"
                             />
                             <span className="tabular-nums">
                               % ({formatMoney(item.tetoReais)})
                             </span>
                           </label>
-
-                          <span className="tabular-nums font-semibold">
-                            {item.status === "over" ? (
-                              <span className="text-red-400">
-                                +{formatMoney(item.excessoReais)} acima
-                              </span>
-                            ) : (
-                              <span className="text-emerald-400/90">
-                                Folga {formatMoney(item.folgaReais)}
-                              </span>
-                            )}
-                          </span>
                         </div>
                       </div>
                     );

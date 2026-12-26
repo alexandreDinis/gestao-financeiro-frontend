@@ -17,23 +17,23 @@ export function TransacaoItem({ transacao }: TransacaoItemProps) {
   const isCartao = transacao.origem === "CARTAO";
 
   return (
-    <div className="flex items-center justify-between py-2 px-3 rounded-md hover:bg-white/[0.02] transition-colors duration-150 group">
+    <div className="flex items-center justify-between py-2.5 px-3 rounded-lg hover:bg-white/[0.04] transition-colors duration-150 group">
       <div className="flex items-center gap-3 min-w-0 flex-1">
-        <div className="flex items-center gap-1.5 text-muted-foreground text-xs shrink-0">
-          <Calendar size={12} className="opacity-50" />
+        <div className="flex items-center gap-1.5 text-muted-foreground text-sm font-mono shrink-0">
+          <Calendar size={14} className="opacity-70" />
           <span>{dataFormatada}</span>
         </div>
-        <span className="text-sm text-foreground/90 truncate">
+        <span className="text-[15px] text-foreground truncate">
           {transacao.descricao}
         </span>
         {isCartao && (
-          <span className="inline-flex items-center gap-1 text-[10px] font-medium text-violet-400 bg-violet-500/10 px-1.5 py-0.5 rounded-full shrink-0">
-            <CreditCard size={10} />
+          <span className="inline-flex items-center gap-1 text-xs font-semibold text-violet-300 bg-violet-500/15 border border-violet-500/25 px-2 py-0.5 rounded-full shrink-0">
+            <CreditCard size={12} />
             Cartão
           </span>
         )}
       </div>
-      <span className="text-sm font-medium text-destructive/90 tabular-nums shrink-0 ml-3">
+      <span className="text-[15px] font-bold text-red-400 tabular-nums shrink-0 ml-4">
         {formatCurrency(transacao.valor)}
       </span>
     </div>
