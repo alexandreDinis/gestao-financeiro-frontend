@@ -455,7 +455,7 @@ export default function RelatoriosPage() {
         <section className="glass-panel rounded-2xl p-5 space-y-5">
           {/* Controles do Explorador */}
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-            <div className="flex items-center gap-1 p-1 rounded-xl bg-black/40 border border-white/10 text-xs w-fit">
+            <div className="flex items-center gap-1 p-1 rounded-xl bg-black/40 border border-white/10 text-sm w-fit">
               <button
                 type="button"
                 onClick={() => {
@@ -468,7 +468,7 @@ export default function RelatoriosPage() {
                     : "text-muted-foreground hover:text-foreground"
                 }`}
               >
-                <ArrowDownRight size={14} />
+                <ArrowDownRight size={16} />
                 Saídas Detalhadas
               </button>
               <button
@@ -483,20 +483,20 @@ export default function RelatoriosPage() {
                     : "text-muted-foreground hover:text-foreground"
                 }`}
               >
-                <ArrowUpRight size={14} />
+                <ArrowUpRight size={16} />
                 Entradas Detalhadas
               </button>
             </div>
 
             <div className="flex flex-wrap items-center gap-2 flex-1 md:justify-end">
-              <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-black/40 border border-white/10 flex-1 md:max-w-xs">
-                <Search size={14} className="text-muted-foreground shrink-0" />
+              <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-black/40 border border-white/15 flex-1 md:max-w-sm">
+                <Search size={16} className="text-muted-foreground shrink-0" />
                 <input
                   type="text"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Filtrar categoria, subcategoria ou lançamento..."
-                  className="w-full bg-transparent text-xs text-foreground placeholder:text-muted-foreground outline-none"
+                  className="w-full bg-transparent text-sm text-foreground placeholder:text-muted-foreground outline-none"
                 />
               </div>
 
@@ -504,7 +504,7 @@ export default function RelatoriosPage() {
                 <button
                   type="button"
                   onClick={handleToggleExpandAll}
-                  className="px-3 py-2 rounded-xl text-xs font-medium bg-white/5 border border-white/10 text-foreground hover:border-white/25 transition-colors"
+                  className="px-3.5 py-2.5 rounded-xl text-sm font-medium bg-white/5 border border-white/15 text-foreground hover:border-white/30 transition-colors"
                 >
                   {expandAll ? "Recolher tudo" : "Expandir tudo"}
                 </button>
@@ -514,14 +514,14 @@ export default function RelatoriosPage() {
 
           {/* Barra Proporcional Clicável */}
           {!isLoading && activeCats.length > 0 && (
-            <div className="space-y-2.5">
-              <div className="flex items-center justify-between text-xs text-muted-foreground">
+            <div className="space-y-3">
+              <div className="flex items-center justify-between text-sm text-muted-foreground">
                 <span>Distribuição por categoria (clique em uma fatia para abrir)</span>
-                <span className={`font-mono font-semibold text-foreground ${moneyClass}`}>
+                <span className={`font-mono font-bold text-foreground ${moneyClass}`}>
                   Total: {formatCurrency(activeTotal)}
                 </span>
               </div>
-              <div className="w-full h-3.5 rounded-full overflow-hidden flex gap-0.5 bg-black/50 p-0.5 border border-white/10">
+              <div className="w-full h-4 rounded-full overflow-hidden flex gap-0.5 bg-black/50 p-0.5 border border-white/10">
                 {activeCats.map((cat, i) => {
                   const color = cat.cor || SEGMENT_COLORS[i % SEGMENT_COLORS.length];
                   return (
@@ -539,7 +539,7 @@ export default function RelatoriosPage() {
                   );
                 })}
               </div>
-              <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
+              <div className="flex flex-wrap gap-3.5 text-sm text-muted-foreground">
                 {activeCats.slice(0, 6).map((cat, i) => {
                   const color = cat.cor || SEGMENT_COLORS[i % SEGMENT_COLORS.length];
                   return (
@@ -547,10 +547,10 @@ export default function RelatoriosPage() {
                       key={`leg-${getCatKey(cat)}`}
                       type="button"
                       onClick={() => focusCat(cat)}
-                      className="inline-flex items-center gap-1.5 hover:text-foreground transition-colors"
+                      className="inline-flex items-center gap-2 hover:text-foreground transition-colors"
                     >
                       <span
-                        className="w-2.5 h-2.5 rounded-full shrink-0"
+                        className="w-3 h-3 rounded-full shrink-0"
                         style={{ backgroundColor: color }}
                       />
                       <span>
