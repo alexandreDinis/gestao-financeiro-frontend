@@ -232,7 +232,12 @@ export function ConfirmarPagamentoVencimentoDialog({
       reset();
     } catch (error: any) {
       console.error(error);
-      toast.error("Erro ao registrar pagamento: " + (error.response?.data?.message || error.message));
+      const apiMsg =
+        error?.response?.data?.errors?.[0]?.message ||
+        error?.response?.data?.message ||
+        error?.message ||
+        "Erro inesperado ao registrar pagamento.";
+      toast.error("Erro ao registrar pagamento: " + apiMsg);
     } finally {
       setIsSubmitting(false);
     }
