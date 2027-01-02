@@ -3,7 +3,7 @@ import { getCookie, deleteCookie, setCookie } from "./cookies";
 import { toast } from "./toast";
 
 export const api = axios.create({
-  baseURL: process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080/api",
+  baseURL: process.env.NEXT_PUBLIC_API_URL || "/api",
   withCredentials: true, // Prepares for HTTPOnly cookies and cross-domain sessions
   headers: {
     "Content-Type": "application/json",

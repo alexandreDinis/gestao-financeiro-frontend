@@ -9,8 +9,8 @@ RUN npm ci --legacy-peer-deps
 # Copiar arquivos do projeto
 COPY . .
 
-# Argumentos de build para o Next.js
-ARG NEXT_PUBLIC_API_URL=http://localhost:8087/api
+# Argumentos de build para o Next.js (mesma origem /api no endereço privado Tailscale)
+ARG NEXT_PUBLIC_API_URL=/api
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
 
 # Gerar build de produção
